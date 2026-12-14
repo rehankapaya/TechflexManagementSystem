@@ -55,8 +55,10 @@ const CoachingFees = () => {
   };
 
   const initialFormState = {
-    month: getCanonicalShortMonth(),
-    year: new Date().getFullYear().toString(),
+    month: normalizeMonth(searchParams.get('month')) || getCanonicalShortMonth(),
+    year: /^\d{4}$/.test(searchParams.get('year') || '')
+      ? searchParams.get('year')
+      : new Date().getFullYear().toString(),
     pay_date: getTodayDateStr(),
     payable: 0,
     paid: 0,
