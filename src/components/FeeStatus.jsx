@@ -196,6 +196,41 @@ const FeeStatus = () => {
 
   finalDisplayList.sort((a, b) => b.sortValue - a.sortValue);
 
+  const metrics = useMemo(() => {
+    let totalPayable = 0;
+    let totalPaid = 0;
+    let totalBalance = 0;
+    let paidCount = 0;
+    let partialCount = 0;
+    let unpaidCount = 0;
+    const uniqueStudents = new Set();
+
+    finalDisplayList.forEach(item => {
+      totalPayable += Number(item.agreedFee) || 0;
+      totalPaid += Number(item.paid) || 0;
+      totalBalance += Math.max(0, Number(item.balance) || 0);
+      if (item.studentId) uniqueStudents.add(item.studentId);
+
+      if (item.statusType === 'paid') paidCount++;
+      else if (item.statusType === 'partial') partialCount++;
+      else unpaidCount++;
+    });
+
+    const collectionRate = totalPayable > 0 ? Math.min(100, Math.round((totalPaid / totalPayable) * 100)) : 100;
+
+    return {
+      totalPayable,
+      totalPaid,
+      totalBalance,
+      paidCount,
+      partialCount,
+      unpaidCount,
+      totalRecords: finalDisplayList.length,
+      uniqueStudents: uniqueStudents.size,
+      collectionRate
+    };
+  }, [finalDisplayList]);
+
   const exportToExcel = () => {
     const headers = ["ID", "Student Name", "Status", "Course", "Month", "Year", "Pay Date", "Monthly Fee", "Paid", "Waived", "Balance", "Fee Status"];
     const rows = finalDisplayList.map(item => [
@@ -279,6 +314,60 @@ const FeeStatus = () => {
           </button>
         </div>
       </header>
+
+      {/* FEES OVERVIEW KPI METRIC CARDS */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="p-4 rounded-2xl bg-white border border-slate-300 md:border-slate-200/80 shadow-[0_2px_10px_rgba(15,23,42,0.06)] md:shadow-xs">
+          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Expected</span>
+          <div className="text-xl sm:text-2xl font-black text-slate-900 font-mono mt-1">
+            PKR {metrics.totalPayable.toLocaleString()}
+          </div>
+          <p className="text-[11px] text-slate-400 mt-0.5">
+            {metrics.uniqueStudents} students ({metrics.totalRecords} entries)
+          </p>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-white border border-slate-300 md:border-slate-200/80 shadow-[0_2px_10px_rgba(15,23,42,0.06)] md:shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">Realized / Paid</span>
+            <span className="text-xs font-bold font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+              {metrics.collectionRate}%
+            </span>
+          </div>
+          <div className="text-xl sm:text-2xl font-black text-emerald-700 font-mono mt-1">
+            PKR {metrics.totalPaid.toLocaleString()}
+          </div>
+          <p className="text-[11px] text-emerald-800 mt-0.5">{metrics.paidCount} paid in full</p>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-white border border-slate-300 md:border-slate-200/80 shadow-[0_2px_10px_rgba(15,23,42,0.06)] md:shadow-xs">
+          <span className="text-[11px] font-bold text-rose-800 uppercase tracking-wider">Outstanding Dues</span>
+          <div className="text-xl sm:text-2xl font-black text-rose-700 font-mono mt-1">
+            PKR {metrics.totalBalance.toLocaleString()}
+          </div>
+          <p className="text-[11px] text-rose-600 mt-0.5">{metrics.unpaidCount + metrics.partialCount} entries with balance</p>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-white border border-slate-300 md:border-slate-200/80 shadow-[0_2px_10px_rgba(15,23,42,0.06)] md:shadow-xs">
+          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Collection Progress</span>
+          <div className="mt-2.5 flex items-center gap-2">
+            <div className="flex-1 bg-slate-100 rounded-full h-2.5 overflow-hidden">
+              <div
+                style={{ width: `${metrics.collectionRate}%` }}
+                className={`h-full rounded-full transition-all ${
+                  metrics.collectionRate >= 80 ? 'bg-emerald-500' : metrics.collectionRate >= 50 ? 'bg-amber-500' : 'bg-rose-500'
+                }`}
+              />
+            </div>
+            <span className="font-mono text-xs font-bold text-slate-800">{metrics.collectionRate}%</span>
+          </div>
+          <div className="flex justify-between text-[10px] text-slate-400 mt-1.5">
+            <span>Paid: {metrics.paidCount}</span>
+            <span>Partial: {metrics.partialCount}</span>
+            <span>Unpaid: {metrics.unpaidCount}</span>
+          </div>
+        </div>
+      </div>
 
       {/* FILTER CONTROLS BAR */}
       <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
