@@ -3,7 +3,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useData } from '../contexts/DataContext';
 import { useIsMobile } from '../hooks/useModalClose';
 import MonthFilterBar, { useMonthFilter } from './MonthFilterBar';
-import { MONTHS_SHORT, normalizeMonth, normalizeMonthKey, resolveFeeRecord, getCanonicalShortMonth, getMonthIndex, parseEnrollmentMonthDate } from '../utils/monthUtils';
+import { MONTHS_SHORT, normalizeMonth, normalizeMonthKey, resolveFeeRecord, getCanonicalShortMonth, getMonthIndex, parseExactCalendarDate, getCycleEndBoundary } from '../utils/monthUtils';
 import {
   BadgeDollarSign,
   Search,
@@ -115,23 +115,13 @@ const FeeStatus = () => {
       const matchesCourse = selectedCourseFilter === '' || courseId === selectedCourseFilter;
 
       if (matchesSearch && matchesCourse) {
-        const enrollDate = parseEnrollmentMonthDate(courseInfo.enrolledAt || student.createdAt || student.joined_date);
+        const enrollDate = parseExactCalendarDate(courseInfo.enrolledAt || student.createdAt || student.joined_date);
         if (!enrollDate) return;
 
-        const endDateRaw = courseInfo.course_status_date ? new Date(courseInfo.course_status_date) : new Date();
-        const endDate = isNaN(endDateRaw.getTime()) ? new Date() : endDateRaw;
+        const todayCal = parseExactCalendarDate(new Date());
+        const endDate = parseExactCalendarDate(courseInfo.course_status_date) || todayCal;
         const startBoundary = new Date(enrollDate.getFullYear(), enrollDate.getMonth(), 1);
-
-        let endBoundary = new Date(endDate.getFullYear(), endDate.getMonth(), 1);
-        const cycleStartThisMonth = new Date(endDate.getFullYear(), endDate.getMonth(), enrollDate.getDate());
-
-        if (endDate <= cycleStartThisMonth) {
-          endBoundary.setMonth(endBoundary.getMonth() - 1);
-        }
-
-        if (endBoundary < startBoundary) {
-          endBoundary = new Date(startBoundary);
-        }
+        let endBoundary = getCycleEndBoundary(enrollDate, endDate);
 
         const isActive = (!courseInfo.course_status || courseInfo.course_status === 'active') && student.status === 'active';
         if (isActive) {

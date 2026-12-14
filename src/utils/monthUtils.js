@@ -142,6 +142,90 @@ export const parseLocalDateMidday = (dateStr) => {
 };
 
 /**
+ * Safely parses a date value into a local Date normalized to midnight (00:00:00)
+ * preserving its exact calendar day (supports Date, Firestore Timestamp, epoch numbers,
+ * YYYY-MM-DD, DD-MM-YYYY, ISO strings, etc.). Returns null if invalid or missing.
+ */
+export const parseExactCalendarDate = (val) => {
+  if (!val) return null;
+  if (typeof val?.toDate === 'function') {
+    val = val.toDate();
+  } else if (val && typeof val.seconds === 'number') {
+    val = new Date(val.seconds * 1000);
+  }
+
+  if (val instanceof Date) {
+    if (isNaN(val.getTime())) return null;
+    return new Date(val.getFullYear(), val.getMonth(), val.getDate());
+  }
+
+  if (typeof val === 'number') {
+    const d = new Date(val > 1e11 ? val : val * 1000);
+    return isNaN(d.getTime()) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!trimmed) return null;
+
+    // Pure YYYY-MM-DD or YYYY/MM/DD (avoid UTC shift)
+    const ymdOnly = trimmed.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+    if (ymdOnly) {
+      const y = parseInt(ymdOnly[1], 10);
+      const m = parseInt(ymdOnly[2], 10) - 1;
+      const d = parseInt(ymdOnly[3], 10);
+      if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
+        return new Date(y, m, d);
+      }
+    }
+
+    // Pure DD-MM-YYYY or DD/MM/YYYY
+    const dmyOnly = trimmed.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+    if (dmyOnly) {
+      const y = parseInt(dmyOnly[3], 10);
+      const m = parseInt(dmyOnly[2], 10) - 1;
+      const d = parseInt(dmyOnly[1], 10);
+      if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
+        return new Date(y, m, d);
+      }
+    }
+
+    const d = new Date(trimmed);
+    if (!isNaN(d.getTime())) {
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+  }
+
+  return null;
+};
+
+/**
+ * Computes the last billable month (1st-of-month Date) from exact enrollment
+ * calendar date and end/status calendar date.
+ * Example: enrolled 21 Aug, ended 21 Oct => Sep 1 (2 cycles: Aug & Sep; Oct cycle hasn't started).
+ */
+export const getCycleEndBoundary = (enrollDate, endDate) => {
+  const startBoundary = new Date(enrollDate.getFullYear(), enrollDate.getMonth(), 1);
+  let endBoundary = new Date(endDate.getFullYear(), endDate.getMonth(), 1);
+  const daysInEndMonth = new Date(endDate.getFullYear(), endDate.getMonth() + 1, 0).getDate();
+  const cycleStartThisMonth = new Date(
+    endDate.getFullYear(),
+    endDate.getMonth(),
+    Math.min(enrollDate.getDate(), daysInEndMonth)
+  );
+
+  if (endDate <= cycleStartThisMonth) {
+    endBoundary.setMonth(endBoundary.getMonth() - 1);
+  }
+
+  if (endBoundary < startBoundary) {
+    endBoundary = new Date(startBoundary);
+  }
+
+  return endBoundary;
+};
+
+/**
  * Safely parses an enrollment or admission date into a Date normalized to the
  * 1st day of that month (00:00:00 local time).
  * Supports Date objects, Firestore timestamps, ISO strings, YYYY-MM-DD, DD-MM-YYYY, etc.

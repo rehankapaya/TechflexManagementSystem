@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useData } from '../contexts/DataContext';
 import { Phone, MessageCircle, AlertCircle, Search, RotateCcw, Download, Calendar, Users, FileText } from 'lucide-react';
-import { MONTHS_SHORT, normalizeMonth, normalizeMonthKey, resolveFeeRecord, getCanonicalShortMonth } from '../utils/monthUtils';
+import { MONTHS_SHORT, normalizeMonth, normalizeMonthKey, resolveFeeRecord, getCanonicalShortMonth, parseExactCalendarDate, getCycleEndBoundary } from '../utils/monthUtils';
 
 const OverdueFees = () => {
   const { students, feeTransactions: feesData, courses: coursesList } = useData();
@@ -53,20 +53,12 @@ const OverdueFees = () => {
         if (!courseInfo.enrolledAt) return;
         if (courseInfo.course_status !== 'active') return;
 
-        const enrollDate = new Date(courseInfo.enrolledAt);
-        const endDate = courseInfo.course_status_date ? new Date(courseInfo.course_status_date) : today;
+        const enrollDate = parseExactCalendarDate(courseInfo.enrolledAt);
+        if (!enrollDate) return;
+        const endDate = parseExactCalendarDate(courseInfo.course_status_date) || parseExactCalendarDate(today);
 
         const startBoundary = new Date(enrollDate.getFullYear(), enrollDate.getMonth(), 1);
-        let endBoundary = new Date(endDate.getFullYear(), endDate.getMonth(), 1);
-        const cycleStartThisMonth = new Date(endDate.getFullYear(), endDate.getMonth(), enrollDate.getDate());
-
-        if (endDate <= cycleStartThisMonth) {
-          endBoundary.setMonth(endBoundary.getMonth() - 1);
-        }
-
-        if (endBoundary < startBoundary) {
-          endBoundary = new Date(startBoundary);
-        }
+        const endBoundary = getCycleEndBoundary(enrollDate, endDate);
 
         const currentMonthBoundary = new Date(today.getFullYear(), today.getMonth(), 1);
         const actualEndBoundary = endBoundary > currentMonthBoundary ? currentMonthBoundary : endBoundary;

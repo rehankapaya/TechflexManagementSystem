@@ -1,5 +1,5 @@
 import { get, ref } from 'firebase/database';
-import { normalizeMonthKey, getCanonicalShortMonth, resolveFeeRecord } from '../utils/monthUtils';
+import { normalizeMonthKey, getCanonicalShortMonth, resolveFeeRecord, parseExactCalendarDate, getCycleEndBoundary } from '../utils/monthUtils';
 import { db } from '../firebase';
 
 // Memory cache for Instant Navigation
@@ -200,8 +200,8 @@ const processData = (raw) => {
     enrolledCourseEntries.forEach(([courseId, courseInfo]) => {
       if (!courseInfo || !courseInfo.enrolledAt) return;
 
-      const enrollDate = new Date(courseInfo.enrolledAt);
-      if (isNaN(enrollDate.getTime())) return;
+      const enrollDate = parseExactCalendarDate(courseInfo.enrolledAt);
+      if (!enrollDate) return;
 
       const matchedCourse = coursesMap[courseId];
       const durationVal = courseInfo.duration || matchedCourse?.duration || 0;
@@ -218,14 +218,9 @@ const processData = (raw) => {
       // Status date boundary (e.g. course complete or dropped)
       let statusBoundary = null;
       if (courseInfo.course_status_date) {
-        const statusDate = new Date(courseInfo.course_status_date);
-        if (!isNaN(statusDate.getTime())) {
-          let sBoundary = new Date(statusDate.getFullYear(), statusDate.getMonth(), 1);
-          const cycleStartThisMonth = new Date(statusDate.getFullYear(), statusDate.getMonth(), enrollDate.getDate());
-          if (statusDate <= cycleStartThisMonth) {
-            sBoundary.setMonth(sBoundary.getMonth() - 1);
-          }
-          statusBoundary = sBoundary;
+        const statusDate = parseExactCalendarDate(courseInfo.course_status_date);
+        if (statusDate) {
+          statusBoundary = getCycleEndBoundary(enrollDate, statusDate);
         }
       }
 
