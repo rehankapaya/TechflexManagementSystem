@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -40,12 +40,26 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useModalClose } from '../hooks/useModalClose';
+import { computeMonthlyBillStatus, checkAndTriggerDueExpensePush } from '../utils/recurringExpenses';
 
 const Dashboard = () => {
   const { currentUser, logout, isAdmin } = useAuth();
-  const { activeInstitute = 'computer', setActiveInstitute } = useData();
+  const { activeInstitute = 'computer', setActiveInstitute, expenses = [], recurringExpenses = [] } = useData();
   const location = useLocation();
   const navigate = useNavigate();
+
+  const dueBillsSummary = useMemo(() => {
+    const now = new Date();
+    return computeMonthlyBillStatus(recurringExpenses, expenses, now.getMonth() + 1, now.getFullYear());
+  }, [recurringExpenses, expenses]);
+
+  useEffect(() => {
+    if (!recurringExpenses || recurringExpenses.length === 0) return undefined;
+    const timer = setTimeout(() => {
+      checkAndTriggerDueExpensePush(recurringExpenses, expenses);
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [recurringExpenses, expenses]);
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     return typeof window !== 'undefined' ? window.innerWidth < 768 : false;
@@ -428,6 +442,22 @@ const Dashboard = () => {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {dueBillsSummary.dueCount > 0 && (
+              <button
+                type="button"
+                onClick={() => navigate('/dashboard/expenses')}
+                className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border shadow-2xs active:scale-95 transition-all cursor-pointer ${
+                  dueBillsSummary.overdueCount > 0
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                }`}
+                title={`${dueBillsSummary.dueCount} recurring monthly bill(s) due`}
+              >
+                <Bell size={12} className={dueBillsSummary.overdueCount > 0 ? 'text-rose-600' : 'text-amber-600'} />
+                <span>{dueBillsSummary.dueCount} Due</span>
+              </button>
+            )}
+
             {canInstall && (
               <button
                 onClick={handleInstallClick}
@@ -502,7 +532,25 @@ const Dashboard = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-4">
+            {dueBillsSummary.dueCount > 0 && (
+              <button
+                type="button"
+                onClick={() => navigate('/dashboard/expenses')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  dueBillsSummary.overdueCount > 0
+                    ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
+                    : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
+                }`}
+                title="View due monthly recurring bills"
+              >
+                <Bell size={14} className={dueBillsSummary.overdueCount > 0 ? 'text-rose-600 animate-pulse' : 'text-amber-600'} />
+                <span>
+                  {dueBillsSummary.dueCount} {dueBillsSummary.dueCount === 1 ? 'Bill' : 'Bills'} Due
+                </span>
+              </button>
+            )}
+
             {canInstall && (
               <button
                 onClick={handleInstallClick}

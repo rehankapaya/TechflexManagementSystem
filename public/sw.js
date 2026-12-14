@@ -1,5 +1,5 @@
 // TechFlex Service Worker for PWA Support
-const CACHE_NAME = 'techflex-cache-v2';
+const CACHE_NAME = 'techflex-cache-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -95,5 +95,28 @@ self.addEventListener('fetch', (event) => {
           }
         });
       })
+  );
+});
+
+// Notification click: focus existing PWA tab or open the target route (e.g. /dashboard/expenses)
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/dashboard/expenses';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.focus();
+          if ('navigate' in client) {
+            return client.navigate(targetUrl).catch(() => client);
+          }
+          return client;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
   );
 });

@@ -30,6 +30,7 @@ export const DataProvider = ({ children }) => {
   const [pendingStudents, setPendingStudents] = useState([]);
   const [expenses, setExpenses] = useState([]);
   const [expensesRaw, setExpensesRaw] = useState({});
+  const [recurringExpenses, setRecurringExpenses] = useState([]);
   const [staffSalary, setStaffSalary] = useState({});
   const [salariesList, setSalariesList] = useState([]);
   const [staffDirectory, setStaffDirectory] = useState([]);
@@ -82,6 +83,7 @@ export const DataProvider = ({ children }) => {
       setPendingStudents([]);
       setExpenses([]);
       setExpensesRaw({});
+      setRecurringExpenses([]);
       setStaffSalary({});
       setSalariesList([]);
       setStaffDirectory([]);
@@ -145,6 +147,10 @@ export const DataProvider = ({ children }) => {
           setLoading(prev => (prev.expenses ? { ...prev, expenses: false } : prev));
           break;
         }
+        case 'recurring_expenses': {
+          setRecurringExpenses(data ? Object.keys(data).map(id => ({ id, ...data[id] })) : []);
+          break;
+        }
         case 'staff_salary': {
           const safe = data || {};
           setStaffSalary(safe);
@@ -199,6 +205,7 @@ export const DataProvider = ({ children }) => {
       'pending_fee_approvals',
       'pending_approvals',
       'expenses',
+      'recurring_expenses',
       'staff_salary',
       'staff_directory',
       'users',
@@ -260,6 +267,7 @@ export const DataProvider = ({ children }) => {
     pendingStudents,
     expenses,
     expensesRaw,
+    recurringExpenses,
     staffSalary,
     salariesList,
     staffDirectory,
@@ -282,6 +290,7 @@ export const DataProvider = ({ children }) => {
     pendingStudents,
     expenses,
     expensesRaw,
+    recurringExpenses,
     staffSalary,
     salariesList,
     staffDirectory,
