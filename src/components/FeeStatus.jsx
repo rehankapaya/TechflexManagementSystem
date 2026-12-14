@@ -2,6 +2,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useData } from '../contexts/DataContext';
 import { useIsMobile } from '../hooks/useModalClose';
+import MonthFilterBar, { useMonthFilter } from './MonthFilterBar';
 import { MONTHS_SHORT, normalizeMonth, normalizeMonthKey, resolveFeeRecord, getCanonicalShortMonth, getMonthIndex, parseEnrollmentMonthDate } from '../utils/monthUtils';
 import {
   BadgeDollarSign,
@@ -27,51 +28,25 @@ const FeeStatus = () => {
   const navigate = useNavigate();
   const [displayLimit, setDisplayLimit] = useState(40);
   const isMobile = useIsMobile();
-
-  const currentMonthLabel = getCanonicalShortMonth();
-  const currentYearLabel = new Date().getFullYear().toString();
-
-  const [fromMonth, setFromMonth] = useState(currentMonthLabel);
-  const [fromYear, setFromYear] = useState(currentYearLabel);
-  const [toMonth, setToMonth] = useState(currentMonthLabel);
-  const [toYear, setToYear] = useState(currentYearLabel);
+  const monthFilter = useMonthFilter();
 
   useEffect(() => {
     const q = searchParams.get('search') || searchParams.get('studentId') || searchParams.get('id');
     if (q) {
       setSearchTerm(q);
-      setFromMonth('Jan');
+      monthFilter.setYearToDateRange();
     }
-  }, [searchParams]);
+  }, [searchParams, monthFilter.setYearToDateRange]);
 
   useEffect(() => {
     setDisplayLimit(40);
-  }, [searchTerm, selectedCourseFilter, statusFilter, fromMonth, fromYear, toMonth, toYear]);
-
-  const monthsMap = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+  }, [searchTerm, selectedCourseFilter, statusFilter, monthFilter.selectedPeriods]);
 
   const handleReset = () => {
     setSearchTerm('');
     setSelectedCourseFilter('');
     setStatusFilter('active');
-    setFromMonth(currentMonthLabel);
-    setFromYear(currentYearLabel);
-    setToMonth(currentMonthLabel);
-    setToYear(currentYearLabel);
-  };
-
-  const getMonthRange = () => {
-    const start = new Date(parseInt(fromYear), getMonthIndex(fromMonth), 1);
-    const end = new Date(parseInt(toYear), getMonthIndex(toMonth), 1);
-    const range = [];
-    let current = new Date(start);
-    while (current <= end) {
-      const m = getCanonicalShortMonth(current);
-      const y = current.getFullYear();
-      range.push({ m, y, key: `${m}_${y}`, sortValue: current.getTime() });
-      current.setMonth(current.getMonth() + 1);
-    }
-    return range;
+    monthFilter.resetMonthFilter();
   };
 
   // Helper: format dates consistently as dd-mm-yyyy
@@ -128,7 +103,7 @@ const FeeStatus = () => {
   };
 
   let finalDisplayList = [];
-  const selectedRange = getMonthRange();
+  const selectedRange = monthFilter.selectedPeriods;
 
   students.forEach(student => {
     if (statusFilter !== 'all' && student.status !== statusFilter) return;
@@ -373,7 +348,7 @@ const FeeStatus = () => {
       </div>
 
       {/* FILTER CONTROLS BAR */}
-      <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
+      <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-4">
         {/* MOBILE FILTER BAR (< md) */}
         <div className="block md:hidden space-y-2">
           <div className="relative">
@@ -426,7 +401,7 @@ const FeeStatus = () => {
               }`}
             >
               <Filter size={11} />
-              <span>Range & Course</span>
+              <span>Course</span>
               {selectedCourseFilter ? (
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
               ) : null}
@@ -434,57 +409,22 @@ const FeeStatus = () => {
           </div>
 
           {showMobileFilterDrawer && (
-            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-3 animate-in fade-in slide-in-from-top-1">
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Course</label>
-                <select
-                  value={selectedCourseFilter}
-                  onChange={(e) => setSelectedCourseFilter(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium cursor-pointer"
-                >
-                  <option value="">All Courses</option>
-                  {coursesList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Month Range</label>
-                <div className="flex items-center gap-1">
-                  <select
-                    value={fromMonth}
-                    onChange={(e) => setFromMonth(e.target.value)}
-                    className="px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium flex-1 cursor-pointer"
-                  >
-                    {Object.keys(monthsMap).map(m => <option key={m} value={m}>{m}</option>)}
-                  </select>
-                  <input
-                    type="number"
-                    value={fromYear}
-                    onChange={(e) => setFromYear(e.target.value)}
-                    className="w-14 px-1 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-mono font-medium text-center"
-                  />
-                  <span className="text-slate-400 text-xs">to</span>
-                  <select
-                    value={toMonth}
-                    onChange={(e) => setToMonth(e.target.value)}
-                    className="px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium flex-1 cursor-pointer"
-                  >
-                    {Object.keys(monthsMap).map(m => <option key={m} value={m}>{m}</option>)}
-                  </select>
-                  <input
-                    type="number"
-                    value={toYear}
-                    onChange={(e) => setToYear(e.target.value)}
-                    className="w-14 px-1 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-mono font-medium text-center"
-                  />
-                </div>
-              </div>
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-2 animate-in fade-in slide-in-from-top-1">
+              <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Course</label>
+              <select
+                value={selectedCourseFilter}
+                onChange={(e) => setSelectedCourseFilter(e.target.value)}
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium cursor-pointer"
+              >
+                <option value="">All Courses</option>
+                {coursesList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
             </div>
           )}
         </div>
 
         {/* DESKTOP FILTER BAR (>= md) */}
-        <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="hidden md:grid md:grid-cols-3 gap-4">
           {/* Search */}
           <div>
             <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
@@ -532,42 +472,11 @@ const FeeStatus = () => {
               {coursesList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
+        </div>
 
-          {/* Date Range: From / To */}
-          <div>
-            <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
-              Billing Month Range
-            </label>
-            <div className="flex items-center gap-1.5">
-              <select
-                value={fromMonth}
-                onChange={(e) => setFromMonth(e.target.value)}
-                className="px-2 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium flex-1"
-              >
-                {Object.keys(monthsMap).map(m => <option key={m} value={m}>{m}</option>)}
-              </select>
-              <input
-                type="number"
-                value={fromYear}
-                onChange={(e) => setFromYear(e.target.value)}
-                className="w-16 px-1.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono font-medium text-center"
-              />
-              <span className="text-slate-400 text-xs font-bold">to</span>
-              <select
-                value={toMonth}
-                onChange={(e) => setToMonth(e.target.value)}
-                className="px-2 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium flex-1"
-              >
-                {Object.keys(monthsMap).map(m => <option key={m} value={m}>{m}</option>)}
-              </select>
-              <input
-                type="number"
-                value={toYear}
-                onChange={(e) => setToYear(e.target.value)}
-                className="w-16 px-1.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono font-medium text-center"
-              />
-            </div>
-          </div>
+        {/* UNIFIED MONTH FILTER (Single / Multi-Month / Range) */}
+        <div className="pt-3 border-t border-slate-100">
+          <MonthFilterBar filter={monthFilter} accent="blue" />
         </div>
       </div>
 

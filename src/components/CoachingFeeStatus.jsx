@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { MONTHS_SHORT, getCanonicalShortMonth, getMonthIndex, getCoachingStudentEnrollmentMonthDate, parseEnrollmentMonthDate } from '../utils/monthUtils';
 import { COACHING_GRADES } from './CoachingStudents';
+import MonthFilterBar, { useMonthFilter } from './MonthFilterBar';
 const CoachingFeeBulkUploadModal = lazy(() => import('./CoachingFeeBulkUploadModal'));
 import {
   getStudentSessionForDate,
@@ -31,26 +32,26 @@ const CoachingFeeStatus = () => {
   const { coachingStudents, coachingFeeTransactions } = useData();
   const navigate = useNavigate();
 
-  const [month, setMonth] = useState(getCanonicalShortMonth());
-  const [year, setYear] = useState(new Date().getFullYear().toString());
+  const monthFilter = useMonthFilter();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedGrade, setSelectedGrade] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL'); // ALL, PAID, PARTIAL, UNPAID
   const [selectedSession, setSelectedSession] = useState('ALL');
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
 
-  const monthKey = `${month}_${year}`;
-
-  // Process data for the selected month
+  // Process data across all selected periods (Single, Multi-Month, or Range)
   const reportData = useMemo(() => {
-    const selectedMonthIdx = getMonthIndex(month);
-    const selectedYearNum = parseInt(year, 10);
-    const selectedPeriodDate = new Date(selectedYearNum, selectedMonthIdx, 1);
+    const rows = [];
 
-    return coachingStudents
-      .map(student => {
+    monthFilter.selectedPeriods.forEach((period) => {
+      const m = period.m;
+      const yStr = String(period.y);
+      const selectedMonthIdx = getMonthIndex(m);
+      const selectedPeriodDate = new Date(period.y, selectedMonthIdx, 1);
+
+      coachingStudents.forEach(student => {
         const studentHistory = coachingFeeTransactions?.[student.id] || {};
-        const trx = studentHistory[monthKey];
+        const trx = studentHistory[period.key];
 
         const enrollMonthDate = getCoachingStudentEnrollmentMonthDate(student);
         const leftMonthDate = parseEnrollmentMonthDate(student.left_date || student.status_date);
@@ -60,25 +61,25 @@ const CoachingFeeStatus = () => {
         if (!trx) {
           // 1. Exclude if selected month is before student enrolled
           if (enrollMonthDate && enrollMonthDate > selectedPeriodDate) {
-            return null;
+            return;
           }
 
           // 2. Inactive / Leave gap check (Scenario: Left in Jan 2025, Rejoined in August 2025)
           // Exclude months between when the student left and when they rejoined (Feb - Jul)
           if (leftMonthDate && selectedPeriodDate > leftMonthDate) {
             if (!rejoinedMonthDate || selectedPeriodDate < rejoinedMonthDate) {
-              return null;
+              return;
             }
           }
 
           // 3. If student is currently marked as left, completed, or inactive (without specific left_date recorded)
           if ((student.status === 'left' || student.status === 'completed' || student.status === 'inactive') && !leftMonthDate) {
-            return null;
+            return;
           }
         }
 
         // Resolve active session & fee for this specific month/year
-        const activeSessionData = getStudentSessionForDate(student, month, year);
+        const activeSessionData = getStudentSessionForDate(student, m, yStr);
         const payable = trx ? Number(trx.payable) : Number(activeSessionData.monthly_fee) || 0;
         const paid = trx ? Number(trx.paid) : 0;
         const waived = trx ? Number(trx.waived) : 0;
@@ -90,8 +91,13 @@ const CoachingFeeStatus = () => {
         else if (paid === 0 && payable > 0) status = 'UNPAID';
         else if (payable === 0) status = 'PAID';
 
-        return {
+        rows.push({
+          rowKey: `${student.id}_${period.key}`,
           id: student.id,
+          month: m,
+          year: yStr,
+          monthKey: period.key,
+          sortValue: period.sortValue,
           roll_no: student.roll_no || student.student_id || 'TFC-???',
           name: student.name,
           father_name: student.father_name,
@@ -106,10 +112,18 @@ const CoachingFeeStatus = () => {
           pay_date: trx?.pay_date || '—',
           serial_no: trx?.serial_no || '',
           status
-        };
-      })
-      .filter(Boolean);
-  }, [coachingStudents, coachingFeeTransactions, monthKey, month, year]);
+        });
+      });
+    });
+
+    // Sort newest period first, then by Roll Number
+    rows.sort((a, b) => {
+      if (b.sortValue !== a.sortValue) return b.sortValue - a.sortValue;
+      return (a.roll_no || '').localeCompare(b.roll_no || '');
+    });
+
+    return rows;
+  }, [coachingStudents, coachingFeeTransactions, monthFilter.selectedPeriods]);
 
   // Filtered rows
   const filteredData = useMemo(() => {
@@ -133,18 +147,20 @@ const CoachingFeeStatus = () => {
   const metrics = useMemo(() => {
     let totalPayable = 0, totalPaid = 0, totalBalance = 0;
     let paidCount = 0, partialCount = 0, unpaidCount = 0;
+    const uniqueStudents = new Set();
 
-    reportData.forEach(r => {
+    filteredData.forEach(r => {
       totalPayable += r.payable;
       totalPaid += r.paid;
       totalBalance += Math.max(0, r.balance);
+      if (r.id) uniqueStudents.add(r.id);
 
       if (r.status === 'PAID') paidCount++;
       else if (r.status === 'PARTIAL') partialCount++;
       else unpaidCount++;
     });
 
-    const collectionRate = totalPayable > 0 ? Math.round((totalPaid / totalPayable) * 100) : 100;
+    const collectionRate = totalPayable > 0 ? Math.min(100, Math.round((totalPaid / totalPayable) * 100)) : 100;
 
     return {
       totalPayable,
@@ -153,10 +169,11 @@ const CoachingFeeStatus = () => {
       paidCount,
       partialCount,
       unpaidCount,
-      totalStudents: reportData.length,
+      totalEntries: filteredData.length,
+      totalStudents: uniqueStudents.size,
       collectionRate
     };
-  }, [reportData]);
+  }, [filteredData]);
 
   // Export to Excel
   const exportReport = async () => {
@@ -172,7 +189,7 @@ const CoachingFeeStatus = () => {
       "Father Name": r.father_name || '',
       "Class / Grade": r.grade,
       "Contact": r.contact || '',
-      "Period": `${month} ${year}`,
+      "Period": `${r.month} ${r.year}`,
       "Payable (PKR)": r.payable,
       "Paid (PKR)": r.paid,
       "Waived (PKR)": r.waived,
@@ -185,8 +202,9 @@ const CoachingFeeStatus = () => {
     const ws = XLSX.utils.json_to_sheet(exportRows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Fee Status");
-    XLSX.writeFile(wb, `Coaching_Fee_Status_${month}_${year}.xlsx`);
-    toast.success(`Exported status for ${month} ${year}`);
+    const safeLabel = monthFilter.periodSummaryLabel.replace(/[^a-zA-Z0-9_-]+/g, '_');
+    XLSX.writeFile(wb, `Coaching_Fee_Status_${safeLabel}.xlsx`);
+    toast.success(`Exported status for ${monthFilter.periodSummaryLabel}`);
   };
 
   return (
@@ -209,27 +227,9 @@ const CoachingFeeStatus = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Period selector */}
-          <div className="flex items-center bg-white border border-slate-200 rounded-xl p-1 shadow-2xs">
-            <div className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-slate-500">
-              <Calendar size={13} className="text-emerald-600" />
-              <span>Period:</span>
-            </div>
-            <select
-              value={month}
-              onChange={(e) => setMonth(e.target.value)}
-              className="px-2 py-1 text-xs font-bold text-slate-800 bg-slate-50 rounded-lg outline-none cursor-pointer"
-            >
-              {MONTHS_SHORT.map(m => (
-                <option key={m} value={m}>{m}</option>
-              ))}
-            </select>
-            <input
-              type="number"
-              value={year}
-              onChange={(e) => setYear(e.target.value)}
-              className="w-16 px-2 py-1 text-xs font-mono font-bold text-slate-800 bg-slate-50 rounded-lg outline-none ml-1 text-center"
-            />
+          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 shadow-2xs">
+            <Calendar size={13} className="text-emerald-600" />
+            <span>{monthFilter.periodSummaryLabel}</span>
           </div>
 
           <button
@@ -259,7 +259,11 @@ const CoachingFeeStatus = () => {
           <div className="text-xl sm:text-2xl font-black text-slate-900 font-mono mt-1">
             PKR {metrics.totalPayable.toLocaleString()}
           </div>
-          <p className="text-[11px] text-slate-400 mt-0.5">{metrics.totalStudents} coaching students</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">
+            {monthFilter.selectedPeriods.length > 1
+              ? `${metrics.totalStudents} students (${metrics.totalEntries} entries)`
+              : `${metrics.totalStudents} coaching students`}
+          </p>
         </div>
 
         <div className="p-4 rounded-2xl bg-white border border-slate-300 md:border-slate-200/80 shadow-[0_2px_10px_rgba(15,23,42,0.06)] md:shadow-xs">
@@ -304,51 +308,57 @@ const CoachingFeeStatus = () => {
       </div>
 
       {/* SEARCH AND FILTERS */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-300 md:border-slate-200/80 shadow-xs flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-        <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-          <input
-            type="text"
-            placeholder="Search student by name, roll no (TFC-001), phone..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
-          />
+      <div className="bg-white p-4 rounded-2xl border border-slate-300 md:border-slate-200/80 shadow-xs space-y-4">
+        <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+          <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+            <input
+              type="text"
+              placeholder="Search student by name, roll no (TFC-001), phone..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
+            <select
+              value={selectedSession}
+              onChange={(e) => setSelectedSession(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none cursor-pointer shrink-0"
+            >
+              <option value="ALL">All Sessions</option>
+              {DEFAULT_ACADEMIC_SESSIONS.map(sess => (
+                <option key={sess} value={sess}>Session {formatSessionDisplay(sess)}</option>
+              ))}
+            </select>
+
+            <select
+              value={selectedGrade}
+              onChange={(e) => setSelectedGrade(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none cursor-pointer shrink-0"
+            >
+              <option value="ALL">All Classes / Grades</option>
+              {COACHING_GRADES.map(g => (
+                <option key={g} value={g}>{g}</option>
+              ))}
+            </select>
+
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none cursor-pointer shrink-0"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="PAID">Paid in Full</option>
+              <option value="PARTIAL">Partially Paid</option>
+              <option value="UNPAID">Unpaid / Due</option>
+            </select>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
-          <select
-            value={selectedSession}
-            onChange={(e) => setSelectedSession(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none cursor-pointer shrink-0"
-          >
-            <option value="ALL">All Sessions</option>
-            {DEFAULT_ACADEMIC_SESSIONS.map(sess => (
-              <option key={sess} value={sess}>Session {formatSessionDisplay(sess)}</option>
-            ))}
-          </select>
-
-          <select
-            value={selectedGrade}
-            onChange={(e) => setSelectedGrade(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none cursor-pointer shrink-0"
-          >
-            <option value="ALL">All Classes / Grades</option>
-            {COACHING_GRADES.map(g => (
-              <option key={g} value={g}>{g}</option>
-            ))}
-          </select>
-
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none cursor-pointer shrink-0"
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="PAID">Paid in Full</option>
-            <option value="PARTIAL">Partially Paid</option>
-            <option value="UNPAID">Unpaid / Due</option>
-          </select>
+        <div className="pt-3 border-t border-slate-100">
+          <MonthFilterBar filter={monthFilter} accent="emerald" />
         </div>
       </div>
 
@@ -360,6 +370,7 @@ const CoachingFeeStatus = () => {
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase font-bold tracking-wider text-[11px]">
                 <th className="py-3 px-4">Student</th>
                 <th className="py-3 px-4">Class / Grade</th>
+                <th className="py-3 px-4">Period</th>
                 <th className="py-3 px-4 text-right">Payable</th>
                 <th className="py-3 px-4 text-right">Paid</th>
                 <th className="py-3 px-4 text-right">Balance</th>
@@ -375,7 +386,7 @@ const CoachingFeeStatus = () => {
                   else if (item.status === 'PARTIAL') badge = "bg-amber-50 text-amber-700 border-amber-200";
 
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
+                    <tr key={item.rowKey} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-3.5 px-4 font-bold text-slate-900">
                         <div className="flex items-center gap-2.5">
                           {item.profile_image ? (
@@ -398,6 +409,12 @@ const CoachingFeeStatus = () => {
                         <div>{item.grade}</div>
                         <span className="inline-block mt-0.5 text-[9px] font-mono font-semibold px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
                           {item.session}
+                        </span>
+                      </td>
+
+                      <td className="py-3.5 px-4 font-mono font-bold text-slate-800 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px]">
+                          {item.month} {item.year}
                         </span>
                       </td>
 
@@ -427,8 +444,8 @@ const CoachingFeeStatus = () => {
                             pathname: '/dashboard/coaching-fees',
                             search: new URLSearchParams({
                               studentId: item.id,
-                              month,
-                              year
+                              month: item.month,
+                              year: item.year
                             }).toString()
                           })}
                           className="px-3 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs transition-colors cursor-pointer"
@@ -441,8 +458,8 @@ const CoachingFeeStatus = () => {
                 })
               ) : (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400 text-xs">
-                    No coaching fee records found for {month} {year}.
+                  <td colSpan={8} className="py-12 text-center text-slate-400 text-xs">
+                    No coaching fee records found for {monthFilter.periodSummaryLabel}.
                   </td>
                 </tr>
               )}
