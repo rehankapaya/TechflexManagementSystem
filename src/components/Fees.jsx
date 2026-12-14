@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { db } from '../firebase.js';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
@@ -28,6 +29,7 @@ import {
 const Fees = () => {
   const { currentUser, isAdmin } = useAuth();
   const { students, feeTransactions: feesData, pendingFees } = useData();
+  const [searchParams] = useSearchParams();
 
   // UI States
   const [selectedStudent, setSelectedStudent] = useState(null);
@@ -56,6 +58,47 @@ const Fees = () => {
   };
 
   const [formData, setFormData] = useState(initialFormState);
+
+  // Handle pre-selection when navigated from Fee Status ("Ledger" / "Collect")
+  useEffect(() => {
+    const sId = searchParams.get('studentId');
+    const cIdParam = searchParams.get('courseId');
+    const mParam = searchParams.get('month');
+    const yParam = searchParams.get('year');
+
+    if (sId && students.length > 0) {
+      const match = students.find(s => s.id === sId || s.student_id === sId);
+      if (match) {
+        setSelectedStudent(match);
+        setSearchTerm('');
+        setEditingTransaction(null);
+
+        const enrolled = match.enrolled_courses || {};
+        let targetCourseId = '';
+        if (cIdParam && enrolled[cIdParam]) {
+          targetCourseId = cIdParam;
+        } else {
+          const activeList = Object.entries(enrolled).filter(([_, c]) => isCourseActive(c));
+          if (activeList.length === 1) {
+            targetCourseId = activeList[0][0];
+          }
+        }
+
+        setSelectedCourseId(targetCourseId);
+        const courseFee = targetCourseId ? (enrolled[targetCourseId]?.agreed_monthly_fee || 0) : 0;
+
+        setFormData(prev => ({
+          ...prev,
+          month: mParam ? normalizeMonth(mParam) : prev.month,
+          year: yParam ? String(yParam) : prev.year,
+          payable: courseFee,
+          paid: courseFee,
+          waived: 0,
+          pay_date: getTodayDateStr()
+        }));
+      }
+    }
+  }, [searchParams, students]);
 
   // Helper: check if a course is active
   const isCourseActive = (course) => {

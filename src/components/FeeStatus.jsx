@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useData } from '../contexts/DataContext';
 import { useIsMobile } from '../hooks/useModalClose';
@@ -24,6 +24,7 @@ const FeeStatus = () => {
   const [statusFilter, setStatusFilter] = useState('active');
   const [showMobileFilterDrawer, setShowMobileFilterDrawer] = useState(false);
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [displayLimit, setDisplayLimit] = useState(40);
   const isMobile = useIsMobile();
 
@@ -178,6 +179,8 @@ const FeeStatus = () => {
 
           if ((currentMonthDate >= startBoundary && currentMonthDate <= endBoundary) || hasPayment) {
             finalDisplayList.push({
+              id: student.id,
+              courseId,
               studentId: student.student_id,
               name: student.name,
               studentStatus: student.status,
@@ -640,6 +643,24 @@ const FeeStatus = () => {
                     Payment Date: <span className="font-mono text-slate-900 font-bold">{item.payDate}</span>
                   </div>
                 )}
+
+                <div className="pt-2 border-t border-slate-100 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => navigate({
+                      pathname: '/dashboard/fees',
+                      search: new URLSearchParams({
+                        studentId: item.id || item.studentId,
+                        courseId: item.courseId || '',
+                        month: item.month,
+                        year: String(item.year)
+                      }).toString()
+                    })}
+                    className="w-full py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs transition-colors cursor-pointer border border-blue-200"
+                  >
+                    {isPaid ? 'View Ledger' : 'Collect Fee'}
+                  </button>
+                </div>
               </div>
             );
           })
@@ -669,6 +690,7 @@ const FeeStatus = () => {
                 <th className="py-3 px-4 text-right">Waived</th>
                 <th className="py-3 px-4 text-right">Balance</th>
                 <th className="py-3 px-4 text-center">Status</th>
+                <th className="py-3 px-4 text-center">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -712,12 +734,29 @@ const FeeStatus = () => {
                           {item.label}
                         </span>
                       </td>
+                      <td className="py-3.5 px-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() => navigate({
+                            pathname: '/dashboard/fees',
+                            search: new URLSearchParams({
+                              studentId: item.id || item.studentId,
+                              courseId: item.courseId || '',
+                              month: item.month,
+                              year: String(item.year)
+                            }).toString()
+                          })}
+                          className="px-3 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs transition-colors cursor-pointer"
+                        >
+                          {item.statusType === 'paid' ? 'Ledger' : 'Collect'}
+                        </button>
+                      </td>
                     </tr>
                   );
                 })
               ) : (
                 <tr>
-                  <td colSpan="8" className="py-12 text-center text-slate-400 text-xs">
+                  <td colSpan="9" className="py-12 text-center text-slate-400 text-xs">
                     No fee records found matching your filters.
                   </td>
                 </tr>
