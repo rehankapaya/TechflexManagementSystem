@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useData } from '../contexts/DataContext';
+import { useModalClose } from '../hooks/useModalClose';
 import {
   Clock,
   Users,
@@ -15,6 +16,7 @@ const TimeslotAnalytics = () => {
   const { students, loading: dataLoading } = useData();
   const loading = dataLoading.students;
   const [selectedSlot, setSelectedSlot] = useState(null);
+  useModalClose(Boolean(selectedSlot), () => setSelectedSlot(null));
 
   const regularSlots = [
     "3:00 PM - 4:00 PM", "4:00 PM - 5:00 PM", "5:00 PM - 6:00 PM",
@@ -145,11 +147,14 @@ const TimeslotAnalytics = () => {
       {/* ROSTER MODAL */}
       {selectedSlot && (
         <div
-          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-50"
           onClick={(e) => { if (e.target === e.currentTarget) setSelectedSlot(null); }}
         >
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 w-full max-w-xl max-h-[85vh] flex flex-col space-y-4 animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl p-5 sm:p-6 w-full max-w-xl max-h-[90dvh] flex flex-col space-y-4 animate-in fade-in zoom-in-95"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block">
                   {selectedSlot.type} Schedule
@@ -159,8 +164,10 @@ const TimeslotAnalytics = () => {
                 </h3>
               </div>
               <button
+                type="button"
+                aria-label="Close Dialog"
                 onClick={() => setSelectedSlot(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
+                className="w-9 h-9 rounded-full bg-slate-100 text-slate-500 hover:text-slate-700 hover:bg-slate-200 flex items-center justify-center cursor-pointer shrink-0"
               >
                 <X size={18} />
               </button>

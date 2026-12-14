@@ -15,6 +15,7 @@ import {
   ChevronUp
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useModalClose } from '../hooks/useModalClose';
 import {
   getContactSyncConfig,
   saveContactSyncConfig,
@@ -38,6 +39,7 @@ const ContactSyncModal = ({ isOpen, onClose, students = [] }) => {
   const [showScript, setShowScript] = useState(false);
   const [syncingAll, setSyncingAll] = useState(false);
   const [syncProgress, setSyncProgress] = useState({ current: 0, total: 0 });
+  useModalClose(isOpen, onClose, syncingAll);
 
   useEffect(() => {
     if (isOpen) {
@@ -157,8 +159,14 @@ const ContactSyncModal = ({ isOpen, onClose, students = [] }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-2xl space-y-6 p-6">
+    <div
+      onClick={(e) => { if (e.target === e.currentTarget && !syncingAll) onClose(); }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-2xl max-w-2xl w-full max-h-[90dvh] overflow-y-auto overscroll-contain border border-slate-200 shadow-2xl space-y-6 p-5 sm:p-6"
+      >
         {/* Header */}
         <div className="flex items-start justify-between pb-4 border-b border-slate-100">
           <div className="flex items-center gap-3">
@@ -179,8 +187,10 @@ const ContactSyncModal = ({ isOpen, onClose, students = [] }) => {
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+            aria-label="Close Dialog"
+            className="w-9 h-9 rounded-full bg-slate-100 text-slate-500 hover:text-slate-700 hover:bg-slate-200 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -275,11 +285,10 @@ const ContactSyncModal = ({ isOpen, onClose, students = [] }) => {
 
           {/* Test Result Message */}
           {testResult && (
-            <div className={`p-3 rounded-xl border text-xs flex items-center gap-2.5 ${
-              testResult.success
+            <div className={`p-3 rounded-xl border text-xs flex items-center gap-2.5 ${testResult.success
                 ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                 : 'bg-rose-50 border-rose-200 text-rose-800'
-            }`}>
+              }`}>
               {testResult.success ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
               <span className="font-medium">{testResult.message}</span>
             </div>

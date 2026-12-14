@@ -1,8 +1,11 @@
-import ExcelJS from 'exceljs';
 import { normalizeMonthKey } from './monthUtils';
-import { saveAs } from 'file-saver';
 
 export const generateTechflexRecord = async (studentsData, coursesData, feesData, expensesData, currentYearFilter) => {
+    const [{ default: ExcelJS }, fileSaver] = await Promise.all([
+        import('exceljs'),
+        import('file-saver')
+    ]);
+    const saveAs = fileSaver?.saveAs || fileSaver?.default || fileSaver;
     const wb = new ExcelJS.Workbook();
     
     // Default objects

@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react';
 import { useData } from '../contexts/DataContext';
-import * as XLSX from 'xlsx';
 import { MONTHS_SHORT, normalizeMonth } from '../utils/monthUtils';
 import {
   FileSpreadsheet,
@@ -199,7 +198,7 @@ const BalanceSheet = () => {
   const currentGrandInflow = balanceView === 'computer' ? grandCompInflow : balanceView === 'coaching' ? grandCoachingInflow : grandTotalInflow;
   const currentGrandNet = currentGrandInflow - grandTotalCost;
 
-  const exportBalanceSheet = () => {
+  const exportBalanceSheet = async () => {
     const exportData = [];
 
     sortedYears.forEach(year => {
@@ -309,6 +308,7 @@ const BalanceSheet = () => {
     });
 
     const filename = `Balance_Sheet_${balanceView}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const XLSX = await import('xlsx');
     const ws = XLSX.utils.json_to_sheet(exportData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Balance Sheet");

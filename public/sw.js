@@ -1,5 +1,5 @@
 // TechFlex Service Worker for PWA Support
-const CACHE_NAME = 'techflex-cache-v1';
+const CACHE_NAME = 'techflex-cache-v2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -38,14 +38,12 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Fetch: Network-first with cache fallback
+// Fetch: Cache-first for immutable Vite hashed assets, Network-first for HTML/navigation
 self.addEventListener('fetch', (event) => {
-  // Only handle GET requests and http/https schemes
   if (event.request.method !== 'GET' || !event.request.url.startsWith('http')) {
     return;
   }
 
-  // Bypass service worker for Firebase, external APIs or non-GET
   const url = new URL(event.request.url);
   if (
     url.hostname.includes('googleapis.com') ||
@@ -56,10 +54,27 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Immutable hashed bundles (/assets/*) -> Cache-First for instant startup on mobile
+  if (url.origin === self.location.origin && url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseToCache = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseToCache));
+          }
+          return networkResponse;
+        });
+      })
+    );
+    return;
+  }
+
+  // Everything else (index.html, manifest, etc.) -> Network-First with cache fallback
   event.respondWith(
     fetch(event.request)
       .then((networkResponse) => {
-        // Cache valid responses for static assets and pages
         if (
           networkResponse &&
           networkResponse.status === 200 &&
@@ -73,10 +88,8 @@ self.addEventListener('fetch', (event) => {
         return networkResponse;
       })
       .catch(() => {
-        // If network fails (offline), return cached version
         return caches.match(event.request).then((cachedResponse) => {
           if (cachedResponse) return cachedResponse;
-          // Fallback to home/root if navigation
           if (event.request.mode === 'navigate') {
             return caches.match('/');
           }
@@ -84,4 +97,3 @@ self.addEventListener('fetch', (event) => {
       })
   );
 });
-

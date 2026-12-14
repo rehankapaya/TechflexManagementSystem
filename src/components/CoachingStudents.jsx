@@ -1,15 +1,16 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, lazy, Suspense } from 'react';
 import { db } from '../firebase';
 import { ref, push, set, remove, update } from 'firebase/database';
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import ImageCropModal from './ImageCropModal';
-import AdmissionFormScannerModal from './AdmissionFormScannerModal';
-import CoachingBulkUploadModal from './CoachingBulkUploadModal';
-import CoachingReenrollModal from './CoachingReenrollModal';
+const ImageCropModal = lazy(() => import('./ImageCropModal'));
+const AdmissionFormScannerModal = lazy(() => import('./AdmissionFormScannerModal'));
+const CoachingBulkUploadModal = lazy(() => import('./CoachingBulkUploadModal'));
+const CoachingReenrollModal = lazy(() => import('./CoachingReenrollModal'));
 import { downloadCoachingStudentSample } from '../utils/bulkUpload';
+import { useModalClose, useIsMobile } from '../hooks/useModalClose';
 import {
   COACHING_GRADES,
   COACHING_FIELDS,
@@ -127,6 +128,7 @@ const CoachingStudents = () => {
   const [editingStudent, setEditingStudent] = useState(null);
   const [viewingStudent, setViewingStudent] = useState(null);
   const [reenrollingStudent, setReenrollingStudent] = useState(null);
+  const isMobile = useIsMobile();
 
   const today = new Date().toISOString().split('T')[0];
   const [showSecondaryContact, setShowSecondaryContact] = useState(false);
@@ -165,6 +167,9 @@ const CoachingStudents = () => {
 
   const [isAdmissionScannerOpen, setIsAdmissionScannerOpen] = useState(false);
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
+
+  useModalClose(showAddModal && !isAdmissionScannerOpen && !cropModalData.isOpen, () => setShowAddModal(false), isSubmitting);
+  useModalClose(Boolean(viewingStudent), () => setViewingStudent(null));
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -322,7 +327,7 @@ const CoachingStudents = () => {
           : '',
         status: formData.status || 'active',
         profile_image: formData.profile_image || '',
-        photo: formData.profile_image || ''
+        photo: ''
       };
 
       if (editingStudent) {
@@ -413,9 +418,9 @@ const CoachingStudents = () => {
     const list = selectedSession === 'ALL'
       ? coachingStudents
       : coachingStudents.filter(s =>
-          isSessionMatch(s.current_session || s.session, selectedSession) ||
-          (s.sessions && Object.keys(s.sessions).some(sessKey => isSessionMatch(sessKey, selectedSession)))
-        );
+        isSessionMatch(s.current_session || s.session, selectedSession) ||
+        (s.sessions && Object.keys(s.sessions).some(sessKey => isSessionMatch(sessKey, selectedSession)))
+      );
 
     let active = 0, completed = 0, left = 0, inactive = 0, totalReceivable = 0;
     list.forEach(s => {
@@ -628,11 +633,10 @@ const CoachingStudents = () => {
             <button
               type="button"
               onClick={() => setDesktopView('table')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                desktopView === 'table'
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${desktopView === 'table'
                   ? 'bg-white text-emerald-800 shadow-xs'
                   : 'text-slate-500 hover:text-slate-800'
-              }`}
+                }`}
               title="Tabular View (Desktop)"
             >
               <List size={14} />
@@ -641,11 +645,10 @@ const CoachingStudents = () => {
             <button
               type="button"
               onClick={() => setDesktopView('grid')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                desktopView === 'grid'
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${desktopView === 'grid'
                   ? 'bg-white text-emerald-800 shadow-xs'
                   : 'text-slate-500 hover:text-slate-800'
-              }`}
+                }`}
               title="Card Grid View"
             >
               <LayoutGrid size={14} />
@@ -657,9 +660,9 @@ const CoachingStudents = () => {
 
       {/* STUDENTS DIRECTORY GRID & TABLE */}
       {filteredStudents.length > 0 ? (
-        <>
-          {/* MOBILE CARDS VIEW (< md) */}
-          <div className="block md:hidden space-y-3.5">
+        isMobile ? (
+          /* MOBILE CARDS VIEW (< md) */
+          <div className="space-y-3.5">
             {filteredStudents.map(student => {
               const rollNo = student.roll_no || student.student_id || 'TFC-???';
               const photo = student.profile_image || student.photo;
@@ -678,6 +681,8 @@ const CoachingStudents = () => {
                           <img
                             src={photo}
                             alt={student.name}
+                            loading="lazy"
+                            decoding="async"
                             className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0 shadow-2xs"
                           />
                         ) : (
@@ -703,15 +708,14 @@ const CoachingStudents = () => {
                       <button
                         type="button"
                         onClick={() => handleToggleStatus(student.id, student.status)}
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors cursor-pointer ${
-                          student.status === 'active'
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors cursor-pointer ${student.status === 'active'
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
                             : student.status === 'completed'
-                            ? 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
-                            : student.status === 'inactive'
-                            ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
-                            : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
-                        }`}
+                              ? 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                              : student.status === 'inactive'
+                                ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
+                                : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                          }`}
                         title="Click to change status"
                       >
                         {student.status?.toUpperCase() || 'ACTIVE'}
@@ -807,9 +811,9 @@ const CoachingStudents = () => {
               );
             })}
           </div>
-
-          {/* DESKTOP VIEW (>= md) */}
-          <div className="hidden md:block">
+        ) : (
+          /* DESKTOP VIEW (>= md) */
+          <div>
             {desktopView === 'table' ? (
               /* TABULAR VIEW */
               <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
@@ -865,6 +869,8 @@ const CoachingStudents = () => {
                                   <img
                                     src={photo}
                                     alt={student.name}
+                                    loading="lazy"
+                                    decoding="async"
                                     onClick={() => setViewingStudent(student)}
                                     className="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0 shadow-2xs cursor-pointer hover:opacity-90 transition-opacity"
                                     title="Click to view full profile"
@@ -983,15 +989,14 @@ const CoachingStudents = () => {
                               <button
                                 type="button"
                                 onClick={() => handleToggleStatus(student.id, student.status)}
-                                className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-colors cursor-pointer ${
-                                  student.status === 'active'
+                                className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-colors cursor-pointer ${student.status === 'active'
                                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
                                     : student.status === 'completed'
-                                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
-                                    : student.status === 'inactive'
-                                    ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
-                                    : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
-                                }`}
+                                      ? 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                                      : student.status === 'inactive'
+                                        ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
+                                        : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                                  }`}
                                 title="Click to toggle status"
                               >
                                 {student.status?.toUpperCase() || 'ACTIVE'}
@@ -1099,6 +1104,8 @@ const CoachingStudents = () => {
                               <img
                                 src={photo}
                                 alt={student.name}
+                                loading="lazy"
+                                decoding="async"
                                 className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0 shadow-2xs"
                               />
                             ) : (
@@ -1124,15 +1131,14 @@ const CoachingStudents = () => {
                           <button
                             type="button"
                             onClick={() => handleToggleStatus(student.id, student.status)}
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors cursor-pointer ${
-                              student.status === 'active'
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors cursor-pointer ${student.status === 'active'
                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
                                 : student.status === 'completed'
-                                ? 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
-                                : student.status === 'inactive'
-                                ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
-                                : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
-                            }`}
+                                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                                  : student.status === 'inactive'
+                                    ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
+                                    : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                              }`}
                             title="Click to change status"
                           >
                             {student.status?.toUpperCase() || 'ACTIVE'}
@@ -1230,7 +1236,7 @@ const CoachingStudents = () => {
               </div>
             )}
           </div>
-        </>
+        )
       ) : (
         <div className="bg-white p-12 text-center rounded-2xl border border-slate-200 text-slate-400 space-y-3">
           <GraduationCap size={44} className="mx-auto text-slate-300" />
@@ -1251,15 +1257,21 @@ const CoachingStudents = () => {
 
       {/* ADD / EDIT STUDENT MODAL */}
       {showAddModal && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 w-full max-w-2xl space-y-5 animate-in fade-in zoom-in-95 my-8">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget && !isSubmitting) setShowAddModal(false); }}
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 z-50"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95"
+          >
+            <div className="flex items-center justify-between gap-2 px-5 sm:px-6 py-4 border-b border-slate-100 shrink-0 bg-slate-50/60">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0">
                   <GraduationCap size={18} />
                 </div>
-                <div>
-                  <h3 className="text-base font-extrabold text-slate-900 tracking-tight">
+                <div className="min-w-0">
+                  <h3 className="text-base font-extrabold text-slate-900 tracking-tight truncate">
                     {editingStudent ? `Edit Student: ${editingStudent.name}` : 'Enroll Coaching Student'}
                   </h3>
                   <span className="text-[11px] text-slate-400 font-mono font-bold">
@@ -1267,12 +1279,12 @@ const CoachingStudents = () => {
                   </span>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 {!editingStudent && (
                   <button
                     type="button"
                     onClick={() => setIsAdmissionScannerOpen(true)}
-                    className="flex items-center gap-1.5 px-3 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition-all cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition-all cursor-pointer"
                     title="Scan filled admission form"
                   >
                     <FileText size={13} />
@@ -1280,15 +1292,18 @@ const CoachingStudents = () => {
                   </button>
                 )}
                 <button
+                  type="button"
+                  aria-label="Close Dialog"
+                  disabled={isSubmitting}
                   onClick={() => setShowAddModal(false)}
-                  className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                  className="w-9 h-9 rounded-full bg-slate-100 text-slate-500 hover:text-slate-700 hover:bg-slate-200 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                 >
                   <X size={18} />
                 </button>
               </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="p-5 sm:p-6 overflow-y-auto overscroll-contain space-y-4 flex-1">
               {/* Photo Upload Thumbnail / Avatar Picker */}
               <div className="flex items-center gap-3.5 p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
                 <div className="relative group shrink-0">
@@ -1645,40 +1660,48 @@ const CoachingStudents = () => {
 
       {/* VIEW STUDENT PROFILE MODAL */}
       {viewingStudent && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 w-full max-w-md space-y-4 animate-in fade-in zoom-in-95">
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-3">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setViewingStudent(null); }}
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 z-50"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl border border-slate-200 shadow-2xl p-5 sm:p-6 w-full max-w-md max-h-[90dvh] flex flex-col space-y-4 overflow-hidden animate-in fade-in zoom-in-95"
+          >
+            <div className="flex items-start justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
                 {viewingStudent.profile_image || viewingStudent.photo ? (
                   <img
                     src={viewingStudent.profile_image || viewingStudent.photo}
                     alt={viewingStudent.name}
-                    className="w-14 h-14 rounded-2xl object-cover border border-slate-200 shadow-xs"
+                    className="w-14 h-14 rounded-2xl object-cover border border-slate-200 shadow-xs shrink-0"
                   />
                 ) : (
-                  <div className="w-14 h-14 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-extrabold text-xl">
+                  <div className="w-14 h-14 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-extrabold text-xl shrink-0">
                     {viewingStudent.name?.charAt(0) || 'S'}
                   </div>
                 )}
-                <div>
+                <div className="min-w-0">
                   <span className="font-mono text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                     {viewingStudent.roll_no || viewingStudent.student_id}
                   </span>
-                  <h3 className="font-extrabold text-slate-900 text-base mt-1 leading-tight">{viewingStudent.name}</h3>
+                  <h3 className="font-extrabold text-slate-900 text-base mt-1 leading-tight truncate">{viewingStudent.name}</h3>
                   {viewingStudent.father_name && (
-                    <p className="text-xs text-slate-500 font-medium">S/O {viewingStudent.father_name}</p>
+                    <p className="text-xs text-slate-500 font-medium truncate">S/O {viewingStudent.father_name}</p>
                   )}
                 </div>
               </div>
               <button
+                type="button"
+                aria-label="Close Dialog"
                 onClick={() => setViewingStudent(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                className="w-9 h-9 rounded-full bg-slate-100 text-slate-500 hover:text-slate-700 hover:bg-slate-200 flex items-center justify-center cursor-pointer shrink-0"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-2 text-xs max-h-[55vh] overflow-y-auto">
+            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-2 text-xs flex-1 overflow-y-auto overscroll-contain">
               <div className="flex justify-between py-1 border-b border-slate-200/60">
                 <span className="text-slate-500 font-medium">Academic Session:</span>
                 <span className="font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200">
@@ -1739,15 +1762,14 @@ const CoachingStudents = () => {
               )}
               <div className="flex justify-between py-1">
                 <span className="text-slate-500 font-medium">Status:</span>
-                <span className={`font-bold uppercase ${
-                  viewingStudent.status === 'active'
+                <span className={`font-bold uppercase ${viewingStudent.status === 'active'
                     ? 'text-emerald-700'
                     : viewingStudent.status === 'completed'
-                    ? 'text-indigo-700'
-                    : viewingStudent.status === 'inactive'
-                    ? 'text-amber-700'
-                    : 'text-rose-700'
-                }`}>{viewingStudent.status || 'ACTIVE'}</span>
+                      ? 'text-indigo-700'
+                      : viewingStudent.status === 'inactive'
+                        ? 'text-amber-700'
+                        : 'text-rose-700'
+                  }`}>{viewingStudent.status || 'ACTIVE'}</span>
               </div>
 
               {/* Academic Sessions History */}
@@ -1771,9 +1793,8 @@ const CoachingStudents = () => {
                             <span className="font-bold font-mono text-indigo-900">
                               {sess.session_name || 'Session'}
                             </span>
-                            <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold uppercase ${
-                              sess.status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
-                            }`}>
+                            <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold uppercase ${sess.status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
+                              }`}>
                               {sess.status || 'active'}
                             </span>
                           </div>
@@ -1832,36 +1853,52 @@ const CoachingStudents = () => {
       )}
 
       {/* CROP MODAL FOR STUDENT PHOTO */}
-      <ImageCropModal
-        isOpen={cropModalData.isOpen}
-        imageSrc={cropModalData.imageSrc}
-        onClose={() => setCropModalData({ isOpen: false, imageSrc: '' })}
-        onCropComplete={handleCropComplete}
-      />
+      {cropModalData.isOpen && (
+        <Suspense fallback={null}>
+          <ImageCropModal
+            isOpen={cropModalData.isOpen}
+            imageSrc={cropModalData.imageSrc}
+            onClose={() => setCropModalData({ isOpen: false, imageSrc: '' })}
+            onCropComplete={handleCropComplete}
+          />
+        </Suspense>
+      )}
 
       {/* ADMISSION FORM SCANNER MODAL */}
-      <AdmissionFormScannerModal
-        isOpen={isAdmissionScannerOpen}
-        onClose={() => setIsAdmissionScannerOpen(false)}
-        onApply={handleAdmissionFormApplied}
-        coachingGrades={COACHING_GRADES}
-        mode="coaching"
-      />
+      {isAdmissionScannerOpen && (
+        <Suspense fallback={null}>
+          <AdmissionFormScannerModal
+            isOpen={isAdmissionScannerOpen}
+            onClose={() => setIsAdmissionScannerOpen(false)}
+            onApply={handleAdmissionFormApplied}
+            coachingGrades={COACHING_GRADES}
+            mode="coaching"
+          />
+        </Suspense>
+      )}
 
       {/* BULK UPLOAD MODAL */}
-      <CoachingBulkUploadModal
-        isOpen={isBulkUploadOpen}
-        onClose={() => setIsBulkUploadOpen(false)}
-        existingStudents={coachingStudents}
-      />
+      {isBulkUploadOpen && (
+        <Suspense fallback={null}>
+          <CoachingBulkUploadModal
+            isOpen={isBulkUploadOpen}
+            onClose={() => setIsBulkUploadOpen(false)}
+            existingStudents={coachingStudents}
+          />
+        </Suspense>
+      )}
 
       {/* RE-ENROLLMENT MODAL */}
-      <CoachingReenrollModal
-        isOpen={Boolean(reenrollingStudent)}
-        onClose={() => setReenrollingStudent(null)}
-        student={reenrollingStudent}
-        onSuccess={() => setReenrollingStudent(null)}
-      />
+      {Boolean(reenrollingStudent) && (
+        <Suspense fallback={null}>
+          <CoachingReenrollModal
+            isOpen={Boolean(reenrollingStudent)}
+            onClose={() => setReenrollingStudent(null)}
+            student={reenrollingStudent}
+            onSuccess={() => setReenrollingStudent(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

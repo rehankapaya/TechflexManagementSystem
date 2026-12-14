@@ -1,7 +1,3 @@
-import ExcelJS from 'exceljs';
-import fileSaver from 'file-saver';
-const saveAs = fileSaver?.saveAs || fileSaver;
-import * as XLSX from 'xlsx';
 import {
   COACHING_GRADES,
   COACHING_FIELDS,
@@ -10,9 +6,22 @@ import {
 import { normalizeMonth } from './monthUtils.js';
 import { getAcademicSessionForDate, normalizeAcademicSession } from './sessionUtils.js';
 
+const loadExcelJS = async () => {
+  const [mod, fsMod] = await Promise.all([import('exceljs'), import('file-saver')]);
+  return {
+    ExcelJS: mod.default || mod,
+    saveAs: fsMod.saveAs || fsMod.default || fsMod
+  };
+};
+
+const loadXLSX = async () => {
+  return await import('xlsx');
+};
+
 // === SAMPLE DOWNLOADS ===
 
 export const downloadExpenseSample = async () => {
+  const { ExcelJS, saveAs } = await loadExcelJS();
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Expense Sample');
   
@@ -37,6 +46,7 @@ export const downloadExpenseSample = async () => {
 };
 
 export const downloadFeeSample = async () => {
+  const { ExcelJS, saveAs } = await loadExcelJS();
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Fee Sample');
 
@@ -63,6 +73,7 @@ export const downloadFeeSample = async () => {
 };
 
 export const downloadCoachingFeeSample = async () => {
+  const { ExcelJS, saveAs } = await loadExcelJS();
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Coaching Fee Sample');
 
@@ -139,6 +150,7 @@ export const downloadCoachingFeeSample = async () => {
 // === PARSE UPLOADS ===
 
 export const parseExcelUpload = async (file) => {
+  const { ExcelJS } = await loadExcelJS();
   return new Promise(async (resolve, reject) => {
     try {
       const arrayBuffer = await file.arrayBuffer();
@@ -215,6 +227,7 @@ export const parseExcelUpload = async (file) => {
 };
 
 export const exportExpenses = async (expensesData, filename = 'Expenses.xlsx') => {
+  const { ExcelJS, saveAs } = await loadExcelJS();
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Expenses');
 
@@ -249,6 +262,7 @@ export const exportExpenses = async (expensesData, filename = 'Expenses.xlsx') =
  * Includes sample data rows and an "Instructions & Options" reference sheet.
  */
 export const downloadCoachingStudentSample = async () => {
+  const { ExcelJS, saveAs } = await loadExcelJS();
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Coaching Students Template');
 
@@ -396,6 +410,7 @@ export const downloadCoachingStudentSample = async () => {
  * Seamlessly resolves classes, fields, fees, dates, and automatically detects existing students to avoid duplicates.
  */
 export const parseCoachingStudentUpload = async (file, existingStudents = []) => {
+  const XLSX = await loadXLSX();
   return new Promise(async (resolve, reject) => {
     try {
       const arrayBuffer = await file.arrayBuffer();
@@ -744,6 +759,7 @@ export const parseCoachingStudentUpload = async (file, existingStudents = []) =>
 };
 
 export const parseCoachingFeeUpload = async (file, existingStudents = []) => {
+  const XLSX = await loadXLSX();
   return new Promise(async (resolve, reject) => {
     try {
       const arrayBuffer = await file.arrayBuffer();

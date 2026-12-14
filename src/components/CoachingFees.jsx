@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { db } from '../firebase';
 import { ref, set, remove } from 'firebase/database';
 import { useData } from '../contexts/DataContext';
@@ -6,8 +6,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { MONTHS_SHORT, normalizeMonthKey, getCanonicalShortMonth, MONTH_ORDER, normalizeMonth } from '../utils/monthUtils';
-import CoachingSlipScannerModal from './CoachingSlipScannerModal';
-import CoachingFeeBulkUploadModal from './CoachingFeeBulkUploadModal';
+const CoachingSlipScannerModal = lazy(() => import('./CoachingSlipScannerModal'));
+const CoachingFeeBulkUploadModal = lazy(() => import('./CoachingFeeBulkUploadModal'));
 import { downloadCoachingFeeSample } from '../utils/bulkUpload';
 import { getStudentSessionForDate } from '../utils/sessionUtils';
 import {
@@ -30,7 +30,6 @@ import {
   Upload,
   BookOpen
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
 
 const CoachingFees = () => {
   const { coachingStudents, coachingFeeTransactions } = useData();
@@ -328,11 +327,12 @@ const CoachingFees = () => {
   const balanceCalc = Number(formData.payable) - Number(formData.paid) - Number(formData.waived);
 
   // Export History
-  const exportStudentHistory = () => {
+  const exportStudentHistory = async () => {
     if (!history.length) {
       toast.error("No ledger records to export");
       return;
     }
+    const XLSX = await import('xlsx');
     const data = history.map(h => ({
       "Roll No": h.rollNo || selectedStudent.roll_no,
       "Student Name": selectedStudent.name,
@@ -1007,22 +1007,30 @@ const CoachingFees = () => {
       </div>
 
       {/* COACHING SLIP SCANNER MODAL */}
-      <CoachingSlipScannerModal
-        isOpen={isScannerOpen}
-        onClose={() => setIsScannerOpen(false)}
-        onApply={handleSlipApplied}
-        coachingStudents={coachingStudents}
-      />
+      {isScannerOpen && (
+        <Suspense fallback={null}>
+          <CoachingSlipScannerModal
+            isOpen={isScannerOpen}
+            onClose={() => setIsScannerOpen(false)}
+            onApply={handleSlipApplied}
+            coachingStudents={coachingStudents}
+          />
+        </Suspense>
+      )}
 
       {/* COACHING FEE BULK UPLOAD MODAL */}
-      <CoachingFeeBulkUploadModal
-        isOpen={isBulkUploadOpen}
-        onClose={() => setIsBulkUploadOpen(false)}
-        existingStudents={coachingStudents}
-        onSuccess={() => {
-          toast.success("Coaching fees updated!");
-        }}
-      />
+      {isBulkUploadOpen && (
+        <Suspense fallback={null}>
+          <CoachingFeeBulkUploadModal
+            isOpen={isBulkUploadOpen}
+            onClose={() => setIsBulkUploadOpen(false)}
+            existingStudents={coachingStudents}
+            onSuccess={() => {
+              toast.success("Coaching fees updated!");
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

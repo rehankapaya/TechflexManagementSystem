@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, lazy, Suspense } from 'react';
 import { useData } from '../contexts/DataContext';
+import { useModalClose } from '../hooks/useModalClose';
 import {
   GraduationCap,
   Users,
@@ -19,7 +20,7 @@ import {
   X,
   ExternalLink
 } from 'lucide-react';
-import CoachingReenrollModal from './CoachingReenrollModal';
+const CoachingReenrollModal = lazy(() => import('./CoachingReenrollModal'));
 import {
   DEFAULT_ACADEMIC_SESSIONS,
   getCurrentAcademicSession,
@@ -43,6 +44,11 @@ const CoachingReenrollment = () => {
   const [quickSelectedStudent, setQuickSelectedStudent] = useState(null);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [historyStudent, setHistoryStudent] = useState(null);
+
+  useModalClose(showHistoryModal && Boolean(historyStudent), () => {
+    setShowHistoryModal(false);
+    setHistoryStudent(null);
+  });
 
   // Current and Next session references
   const currentSessionName = '2024-2025';
@@ -610,51 +616,66 @@ const CoachingReenrollment = () => {
 
       {/* RE-ENROLLMENT MODAL COMPONENT */}
       {isModalOpen && selectedStudentForModal && (
-        <CoachingReenrollModal
-          isOpen={isModalOpen}
-          onClose={() => {
-            setIsModalOpen(false);
-            setSelectedStudentForModal(null);
-          }}
-          student={selectedStudentForModal}
-          onSuccess={() => {
-            setIsModalOpen(false);
-            setSelectedStudentForModal(null);
-            setQuickSelectedStudent(null);
-          }}
-        />
+        <Suspense fallback={null}>
+          <CoachingReenrollModal
+            isOpen={isModalOpen}
+            onClose={() => {
+              setIsModalOpen(false);
+              setSelectedStudentForModal(null);
+            }}
+            student={selectedStudentForModal}
+            onSuccess={() => {
+              setIsModalOpen(false);
+              setSelectedStudentForModal(null);
+              setQuickSelectedStudent(null);
+            }}
+          />
+        </Suspense>
       )}
 
       {/* SESSION HISTORY TIMELINE MODAL */}
       {showHistoryModal && historyStudent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200 animate-scale-in">
-            <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setShowHistoryModal(false);
+              setHistoryStudent(null);
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4 animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90dvh] flex flex-col overflow-hidden border border-slate-200 animate-scale-in"
+          >
+            <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs shrink-0">
                   <History size={16} />
                 </div>
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-extrabold text-slate-900 truncate">
                     {historyStudent.name}
                   </h3>
-                  <p className="text-[11px] text-slate-500 font-mono">
+                  <p className="text-[11px] text-slate-500 font-mono truncate">
                     {historyStudent.roll_no} • Academic Sessions Timeline
                   </p>
                 </div>
               </div>
               <button
+                type="button"
+                aria-label="Close Dialog"
                 onClick={() => {
                   setShowHistoryModal(false);
                   setHistoryStudent(null);
                 }}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                className="w-9 h-9 rounded-full bg-slate-100 text-slate-500 hover:text-slate-700 hover:bg-slate-200 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="p-5 max-h-[60vh] overflow-y-auto space-y-4">
+            <div className="p-5 flex-1 overflow-y-auto overscroll-contain space-y-4">
               {historyStudent.sessions && Object.entries(historyStudent.sessions).map(([sessKey, sess]) => (
                 <div key={sessKey} className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
                   <div className="flex items-center justify-between">

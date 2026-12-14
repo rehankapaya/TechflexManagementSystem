@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useData } from '../contexts/DataContext';
+import { useIsMobile } from '../hooks/useModalClose';
 import { MONTHS_SHORT, normalizeMonth, normalizeMonthKey, resolveFeeRecord, getCanonicalShortMonth, getMonthIndex, parseEnrollmentMonthDate } from '../utils/monthUtils';
 import {
   BadgeDollarSign,
@@ -23,6 +24,8 @@ const FeeStatus = () => {
   const [statusFilter, setStatusFilter] = useState('active');
   const [showMobileFilterDrawer, setShowMobileFilterDrawer] = useState(false);
   const [searchParams] = useSearchParams();
+  const [displayLimit, setDisplayLimit] = useState(40);
+  const isMobile = useIsMobile();
 
   const currentMonthLabel = getCanonicalShortMonth();
   const currentYearLabel = new Date().getFullYear().toString();
@@ -39,6 +42,10 @@ const FeeStatus = () => {
       setFromMonth('Jan');
     }
   }, [searchParams]);
+
+  useEffect(() => {
+    setDisplayLimit(40);
+  }, [searchTerm, selectedCourseFilter, statusFilter, fromMonth, fromYear, toMonth, toYear]);
 
   const monthsMap = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
 
@@ -472,10 +479,11 @@ const FeeStatus = () => {
         </div>
       </div>
 
-      {/* MOBILE CARDS VIEW (< md) */}
-      <div className="block md:hidden space-y-3.5">
+      {/* MOBILE CARDS VIEW (< md) OR DESKTOP TABLE (>= md) */}
+      {isMobile ? (
+      <div className="space-y-3.5">
         {finalDisplayList.length > 0 ? (
-          finalDisplayList.map((item, idx) => {
+          finalDisplayList.slice(0, displayLimit).map((item, idx) => {
             const isPaid = item.statusType === 'paid';
             const isPartial = item.statusType === 'partial';
 
@@ -552,9 +560,9 @@ const FeeStatus = () => {
           </div>
         )}
       </div>
-
-      {/* DESKTOP TABLE CARD (>= md) */}
-      <div className="hidden md:block bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+      ) : (
+      /* DESKTOP TABLE CARD (>= md) */
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
         <div className="p-4 bg-slate-50/70 border-b border-slate-200/80 flex items-center justify-between text-xs font-bold text-slate-600">
           <span>Billing Records ({finalDisplayList.length})</span>
           <span className="text-slate-400 font-normal">Sorted newest first</span>
@@ -576,7 +584,7 @@ const FeeStatus = () => {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {finalDisplayList.length > 0 ? (
-                finalDisplayList.map((item, idx) => {
+                finalDisplayList.slice(0, displayLimit).map((item, idx) => {
                   let badgeClass = "bg-rose-50 text-rose-700 border-rose-200";
                   if (item.statusType === 'paid') badgeClass = "bg-emerald-50 text-emerald-700 border-emerald-200";
                   else if (item.statusType === 'partial') badgeClass = "bg-amber-50 text-amber-700 border-amber-200";
@@ -629,6 +637,26 @@ const FeeStatus = () => {
           </table>
         </div>
       </div>
+      )}
+
+      {finalDisplayList.length > displayLimit && (
+        <div className="flex items-center justify-center gap-2.5 pt-2">
+          <button
+            type="button"
+            onClick={() => setDisplayLimit((prev) => prev + 40)}
+            className="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-bold shadow-xs transition-all cursor-pointer"
+          >
+            Load 40 More ({Math.min(displayLimit, finalDisplayList.length)} of {finalDisplayList.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setDisplayLimit(finalDisplayList.length)}
+            className="px-4 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-bold transition-all cursor-pointer"
+          >
+            Show All ({finalDisplayList.length})
+          </button>
+        </div>
+      )}
     </div>
   );
 };

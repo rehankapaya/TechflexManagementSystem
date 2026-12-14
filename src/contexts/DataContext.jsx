@@ -1,9 +1,22 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
 import { db } from '../firebase';
 import { ref, onValue } from 'firebase/database';
 import { useAuth } from './AuthContext';
+import { getCachedNode, setCachedNode } from '../utils/localCache';
 
 const DataContext = createContext(null);
+
+const mapStudents = (data) => (data ? Object.keys(data).map(id => ({ id, ...data[id] })) : []);
+const mapExpenses = (data) =>
+  data
+    ? Object.keys(data).map(id => {
+        const exp = { id, ...data[id] };
+        if (exp.courseName && typeof exp.courseName === 'object') {
+          exp.courseName = exp.courseName.name || 'General Institute';
+        }
+        return exp;
+      })
+    : [];
 
 export const DataProvider = ({ children }) => {
   const { currentUser } = useAuth();
@@ -27,12 +40,20 @@ export const DataProvider = ({ children }) => {
   const [coachingFeeTransactions, setCoachingFeeTransactions] = useState({});
 
   const [activeInstitute, setActiveInstituteState] = useState(() => {
-    return localStorage.getItem('techflex_active_institute') || 'computer';
+    try {
+      return localStorage.getItem('techflex_active_institute') || 'computer';
+    } catch {
+      return 'computer';
+    }
   });
 
   const setActiveInstitute = (institute) => {
     setActiveInstituteState(institute);
-    localStorage.setItem('techflex_active_institute', institute);
+    try {
+      localStorage.setItem('techflex_active_institute', institute);
+    } catch {
+      // Ignore
+    }
   };
 
   const [loading, setLoading] = useState({
@@ -42,10 +63,16 @@ export const DataProvider = ({ children }) => {
     pending: true,
     expenses: true,
     users: true,
+    coachingStudents: true,
+    coachingFees: true,
   });
 
+  const userId = currentUser?.uid || null;
+  const activeInstituteRef = useRef(activeInstitute);
+  activeInstituteRef.current = activeInstitute;
+
   useEffect(() => {
-    if (!currentUser) {
+    if (!userId) {
       setStudents([]);
       setStudentsRaw({});
       setCourses([]);
@@ -70,107 +97,160 @@ export const DataProvider = ({ children }) => {
         pending: true,
         expenses: true,
         users: true,
+        coachingStudents: true,
+        coachingFees: true,
       });
       return;
     }
 
-    // Set up persistent realtime listeners ONCE for the entire session
-    const unsubStudents = onValue(ref(db, 'students'), (snap) => {
-      const data = snap.val();
-      setStudentsRaw(data || {});
-      setStudents(data ? Object.keys(data).map(id => ({ id, ...data[id] })) : []);
-      setLoading(prev => ({ ...prev, students: false }));
-    });
+    let cancelled = false;
+    const unsubs = [];
 
-    const unsubCourses = onValue(ref(db, 'courses'), (snap) => {
-      const data = snap.val();
-      setCoursesRaw(data || {});
-      setCourses(data ? Object.keys(data).map(id => ({ id, ...data[id] })) : []);
-      setLoading(prev => ({ ...prev, courses: false }));
-    });
-
-    const unsubFees = onValue(ref(db, 'fee_transactions'), (snap) => {
-      setFeeTransactions(snap.val() || {});
-      setLoading(prev => ({ ...prev, fees: false }));
-    });
-
-    const unsubPending = onValue(ref(db, 'pending_fee_approvals'), (snap) => {
-      const data = snap.val();
-      setPendingFees(data ? Object.keys(data).map(id => ({ id, ...data[id] })) : []);
-      setLoading(prev => ({ ...prev, pending: false }));
-    });
-
-    const unsubPendingStudents = onValue(ref(db, 'pending_approvals'), (snap) => {
-      const data = snap.val();
-      setPendingStudents(data ? Object.keys(data).map(id => ({ id, ...data[id] })) : []);
-      setLoading(prev => ({ ...prev, pendingStudents: false }));
-    });
-
-    const unsubExpenses = onValue(ref(db, 'expenses'), (snap) => {
-      const data = snap.val();
-      setExpensesRaw(data || {});
-      setExpenses(data ? Object.keys(data).map(id => {
-        const exp = { id, ...data[id] };
-        if (exp.courseName && typeof exp.courseName === 'object') {
-          exp.courseName = exp.courseName.name || 'General Institute';
+    // Helper: Apply a node's data to state
+    const applyNode = (nodeName, data) => {
+      if (cancelled) return;
+      switch (nodeName) {
+        case 'students': {
+          const safe = data || {};
+          setStudentsRaw(safe);
+          setStudents(mapStudents(data));
+          setLoading(prev => (prev.students ? { ...prev, students: false } : prev));
+          break;
         }
-        return exp;
-      }) : []);
-      setLoading(prev => ({ ...prev, expenses: false }));
-    });
+        case 'courses': {
+          const safe = data || {};
+          setCoursesRaw(safe);
+          setCourses(data ? Object.keys(data).map(id => ({ id, ...data[id] })) : []);
+          setLoading(prev => (prev.courses ? { ...prev, courses: false } : prev));
+          break;
+        }
+        case 'fee_transactions': {
+          setFeeTransactions(data || {});
+          setLoading(prev => (prev.fees ? { ...prev, fees: false } : prev));
+          break;
+        }
+        case 'pending_fee_approvals': {
+          setPendingFees(data ? Object.keys(data).map(id => ({ id, ...data[id] })) : []);
+          setLoading(prev => (prev.pending ? { ...prev, pending: false } : prev));
+          break;
+        }
+        case 'pending_approvals': {
+          setPendingStudents(data ? Object.keys(data).map(id => ({ id, ...data[id] })) : []);
+          setLoading(prev => (prev.pendingStudents ? { ...prev, pendingStudents: false } : prev));
+          break;
+        }
+        case 'expenses': {
+          setExpensesRaw(data || {});
+          setExpenses(mapExpenses(data));
+          setLoading(prev => (prev.expenses ? { ...prev, expenses: false } : prev));
+          break;
+        }
+        case 'staff_salary': {
+          const safe = data || {};
+          setStaffSalary(safe);
+          setSalariesList(Object.keys(safe).map(id => ({ id, ...safe[id] })));
+          setLoading(prev => (prev.salary ? { ...prev, salary: false } : prev));
+          break;
+        }
+        case 'staff_directory': {
+          setStaffDirectory(data ? Object.keys(data).map(id => ({ id, ...data[id] })) : []);
+          break;
+        }
+        case 'users': {
+          setUsers(data ? Object.values(data).reverse() : []);
+          setLoading(prev => (prev.users ? { ...prev, users: false } : prev));
+          break;
+        }
+        case 'generated_certificates': {
+          setCertificates(data ? Object.keys(data).map(id => ({ id, ...data[id] })).reverse() : []);
+          break;
+        }
+        case 'coaching_students': {
+          setCoachingStudentsRaw(data || {});
+          setCoachingStudents(data ? Object.keys(data).map(id => ({ id, ...data[id] })) : []);
+          setLoading(prev => (prev.coachingStudents ? { ...prev, coachingStudents: false } : prev));
+          break;
+        }
+        case 'coaching_fees': {
+          setCoachingFeeTransactions(data || {});
+          setLoading(prev => (prev.coachingFees ? { ...prev, coachingFees: false } : prev));
+          break;
+        }
+        default:
+          break;
+      }
+    };
 
-    const unsubSalary = onValue(ref(db, 'staff_salary'), (snap) => {
-      const data = snap.val() || {};
-      setStaffSalary(data);
-      setSalariesList(Object.keys(data).map(id => ({ id, ...data[id] })));
-      setLoading(prev => ({ ...prev, salary: false }));
-    });
+    const subscribeNode = (nodeName) => {
+      if (cancelled) return;
+      const unsub = onValue(ref(db, nodeName), (snap) => {
+        if (cancelled) return;
+        const data = snap.val();
+        applyNode(nodeName, data);
+        setCachedNode(nodeName, data);
+      });
+      unsubs.push(unsub);
+    };
 
-    const unsubStaffDir = onValue(ref(db, 'staff_directory'), (snap) => {
-      const data = snap.val();
-      setStaffDirectory(data ? Object.keys(data).map(id => ({ id, ...data[id] })) : []);
-    });
+    const allNodes = [
+      'students',
+      'courses',
+      'fee_transactions',
+      'pending_fee_approvals',
+      'pending_approvals',
+      'expenses',
+      'staff_salary',
+      'staff_directory',
+      'users',
+      'generated_certificates',
+      'coaching_students',
+      'coaching_fees',
+    ];
 
-    const unsubUsers = onValue(ref(db, 'users'), (snap) => {
-      const data = snap.val();
-      setUsers(data ? Object.values(data).reverse() : []);
-      setLoading(prev => ({ ...prev, users: false }));
-    });
+    // 1. Hydrate ALL nodes from IndexedDB immediately (~10-30ms) so UI renders instantaneously
+    Promise.all(
+      allNodes.map(async (node) => {
+        const cached = await getCachedNode(node);
+        if (cached !== null && !cancelled) {
+          applyNode(node, cached);
+        }
+      })
+    );
 
-    const unsubCerts = onValue(ref(db, 'generated_certificates'), (snap) => {
-      const data = snap.val();
-      setCertificates(data ? Object.keys(data).map(id => ({ id, ...data[id] })).reverse() : []);
-    });
+    // 2. Prioritize live Firebase RTDB sync by active institute so the critical viewport
+    // isn't bandwidth-starved by the other ~1.5MB institute payload on slow mobile links
+    const primaryInstitute = activeInstituteRef.current;
+    const tier1Nodes = primaryInstitute === 'coaching'
+      ? ['courses', 'users', 'coaching_students', 'coaching_fees', 'pending_fee_approvals', 'pending_approvals']
+      : ['courses', 'users', 'students', 'fee_transactions', 'pending_fee_approvals', 'pending_approvals'];
 
-    const unsubCoachingStudents = onValue(ref(db, 'coaching_students'), (snap) => {
-      const data = snap.val();
-      setCoachingStudentsRaw(data || {});
-      setCoachingStudents(data ? Object.keys(data).map(id => ({ id, ...data[id] })) : []);
-    });
+    const tier2Nodes = allNodes.filter((n) => !tier1Nodes.includes(n));
 
-    const unsubCoachingFees = onValue(ref(db, 'coaching_fees'), (snap) => {
-      setCoachingFeeTransactions(snap.val() || {});
-    });
+    tier1Nodes.forEach(subscribeNode);
+
+    // Attach Tier 2 listeners shortly after first paint so Analytics/BalanceSheet/Switching stay seamless
+    const tier2Timer = setTimeout(() => {
+      if (!cancelled) {
+        tier2Nodes.forEach(subscribeNode);
+      }
+    }, 650);
 
     return () => {
-      unsubStudents();
-      unsubCourses();
-      unsubFees();
-      unsubPending();
-      unsubPendingStudents();
-      unsubExpenses();
-      unsubSalary();
-      unsubStaffDir();
-      unsubUsers();
-      unsubCerts();
-      unsubCoachingStudents();
-      unsubCoachingFees();
+      cancelled = true;
+      clearTimeout(tier2Timer);
+      unsubs.forEach((u) => {
+        try {
+          u();
+        } catch {
+          // Ignore
+        }
+      });
     };
-  }, [currentUser]);
+  }, [userId]);
 
   const isInitialLoading = loading.students || loading.courses;
 
-  const value = {
+  const value = useMemo(() => ({
     students,
     studentsRaw,
     courses,
@@ -192,7 +272,28 @@ export const DataProvider = ({ children }) => {
     setActiveInstitute,
     loading,
     isInitialLoading,
-  };
+  }), [
+    students,
+    studentsRaw,
+    courses,
+    coursesRaw,
+    feeTransactions,
+    pendingFees,
+    pendingStudents,
+    expenses,
+    expensesRaw,
+    staffSalary,
+    salariesList,
+    staffDirectory,
+    users,
+    certificates,
+    coachingStudents,
+    coachingStudentsRaw,
+    coachingFeeTransactions,
+    activeInstitute,
+    loading,
+    isInitialLoading,
+  ]);
 
   return (
     <DataContext.Provider value={value}>

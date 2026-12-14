@@ -12,6 +12,7 @@ import {
   matchQualification
 } from '../utils/admissionFormOcrParser';
 import toast from 'react-hot-toast';
+import { useModalClose } from '../hooks/useModalClose';
 import {
   Camera,
   Upload,
@@ -58,6 +59,8 @@ const AdmissionFormScannerModal = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const [progressMsg, setProgressMsg] = useState('');
   const [ocrProgress, setOcrProgress] = useState(0);
+
+  useModalClose(isOpen, onClose, isProcessing);
   const [cachedDirectText, setCachedDirectText] = useState('');
   const [showRawText, setShowRawText] = useState(false);
 
@@ -297,8 +300,14 @@ const AdmissionFormScannerModal = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/70 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white w-full max-w-5xl max-h-[94vh] rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+    <div
+      onClick={(e) => { if (e.target === e.currentTarget && !isProcessing) onClose(); }}
+      className="fixed inset-0 z-[70] flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/70 backdrop-blur-xs animate-in fade-in duration-200"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white w-full max-w-5xl max-h-[92dvh] rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+      >
 
         {/* MODAL HEADER */}
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-gradient-to-r from-slate-50 via-white to-blue-50/40">
@@ -325,8 +334,9 @@ const AdmissionFormScannerModal = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
+              type="button"
               onClick={() => setShowKeyConfig(!showKeyConfig)}
               className="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
               title="Scanner Engine & AI Settings"
@@ -334,10 +344,12 @@ const AdmissionFormScannerModal = ({
               <Sliders size={18} />
             </button>
             <button
+              type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors cursor-pointer"
+              aria-label="Close Dialog"
+              className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors cursor-pointer shrink-0"
             >
-              <X size={16} />
+              <X size={17} />
             </button>
           </div>
         </div>

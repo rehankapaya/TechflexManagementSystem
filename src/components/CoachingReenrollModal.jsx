@@ -15,6 +15,7 @@ import {
 import toast from 'react-hot-toast';
 import { ref, update } from 'firebase/database';
 import { db } from '../firebase';
+import { useModalClose } from '../hooks/useModalClose';
 import {
   DEFAULT_ACADEMIC_SESSIONS,
   getNextAcademicSession,
@@ -48,6 +49,8 @@ const CoachingReenrollModal = ({
 
   const [targetSession, setTargetSession] = useState(suggestedSession);
   const [isCustomSession, setIsCustomSession] = useState(false);
+
+  useModalClose(isOpen && Boolean(student), onClose);
   const [customSessionText, setCustomSessionText] = useState('');
 
   const [newGrade, setNewGrade] = useState(suggestedGrade);
@@ -172,17 +175,23 @@ const CoachingReenrollModal = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/70 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+    <div
+      onClick={(e) => { if (e.target === e.currentTarget && !isSubmitting) onClose(); }}
+      className="fixed inset-0 z-[70] flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/70 backdrop-blur-xs animate-in fade-in duration-200"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-xl max-h-[92dvh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+      >
         
         {/* HEADER */}
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/60">
-          <div className="flex items-center gap-3">
+        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0 bg-slate-50/60">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
               <GraduationCap size={22} />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="font-extrabold text-slate-900 text-base sm:text-lg">
                   Re-enroll in New Session
                 </h3>
@@ -190,14 +199,17 @@ const CoachingReenrollModal = ({
                   Promote
                 </span>
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 truncate">
                 Enroll student in the next academic year without resetting past fee records.
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-200/60 transition-colors"
+            disabled={isSubmitting}
+            aria-label="Close Dialog"
+            className="w-9 h-9 rounded-full bg-slate-100 text-slate-500 hover:text-slate-700 hover:bg-slate-200/70 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
           >
             <X size={18} />
           </button>

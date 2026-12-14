@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { db } from '../firebase.js';
 import { useData } from '../contexts/DataContext';
 import { ref, update } from 'firebase/database';
-import * as XLSX from 'xlsx';
 import toast from 'react-hot-toast';
 import { parseLocalDateMidday } from '../utils/monthUtils';
 import {
@@ -51,7 +50,8 @@ const StudentStatus = () => {
     });
   };
 
-  const downloadExcel = () => {
+  const downloadExcel = async () => {
+    const XLSX = await import('xlsx');
     const excelData = [];
 
     filteredStudents.forEach(s => {

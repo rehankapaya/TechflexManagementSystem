@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
+import { useModalClose } from '../hooks/useModalClose';
 
 const Dashboard = () => {
   const { currentUser, logout, isAdmin } = useAuth();
@@ -55,11 +56,49 @@ const Dashboard = () => {
   const [error, setError] = useState(null);
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [canInstall, setCanInstall] = useState(false);
+  const mainRef = useRef(null);
+  const profileDropdownRef = useRef(null);
+
+  useModalClose(mobileHubOpen, () => setMobileHubOpen(false));
 
   useEffect(() => {
-    // Automatically close mobile hub drawer when route changes
+    // Automatically close mobile hub drawer & dropdowns when route changes, and reset scroll
     setMobileHubOpen(false);
+    setShowProfileDropdown(false);
+    if (mainRef.current) {
+      mainRef.current.scrollTo({ top: 0, behavior: 'auto' });
+    }
+
+    // Keep institute switcher synced with route (essential when using mobile Back/Forward)
+    const p = location.pathname;
+    if (p.startsWith('/dashboard/coaching-')) {
+      if (activeInstitute !== 'coaching') setActiveInstitute('coaching');
+    } else if (
+      ['/dashboard/students', '/dashboard/studentstatus', '/dashboard/fees', '/dashboard/feestatus', '/dashboard/overdue', '/dashboard/courses', '/dashboard/courseenrollment', '/dashboard/timeslot-analytics'].some(prefix => p.startsWith(prefix))
+    ) {
+      if (activeInstitute !== 'computer') setActiveInstitute('computer');
+    }
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!showProfileDropdown) return;
+    const handleOutside = (e) => {
+      if (profileDropdownRef.current && !profileDropdownRef.current.contains(e.target)) {
+        setShowProfileDropdown(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setShowProfileDropdown(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [showProfileDropdown]);
 
   const getCurrentPageTitle = (path) => {
     if (path === '/dashboard') return 'Overview';
@@ -139,7 +178,7 @@ const Dashboard = () => {
   const isActive = (path) => location.pathname === path || location.pathname.startsWith(path + '/');
 
   return (
-    <div className="flex h-screen bg-slate-50 overflow-hidden font-sans">
+    <div className="flex h-[100dvh] bg-slate-50 overflow-hidden font-sans">
       {/* DESKTOP SIDEBAR (>= md) */}
       <aside
         className={`hidden md:flex bg-[#0F172A] text-slate-300 flex-col transition-all duration-300 ease-in-out z-30 shadow-xl relative inset-y-0 left-0 ${sidebarCollapsed ? 'w-20' : 'w-64'
@@ -372,7 +411,7 @@ const Dashboard = () => {
       </aside>
 
       {/* MAIN CONTENT AREA */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* MOBILE TOP APP BAR (< md) */}
         <header className="flex md:hidden h-14 bg-white/95 backdrop-blur-md border-b border-slate-300/90 items-center justify-between px-3.5 sticky top-0 z-20 shadow-xs">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -477,7 +516,7 @@ const Dashboard = () => {
 
             <div className="h-8 w-[1px] bg-slate-200"></div>
 
-            <div className="relative">
+            <div className="relative" ref={profileDropdownRef}>
               <button
                 onClick={() => setShowProfileDropdown(!showProfileDropdown)}
                 className="flex items-center gap-3 p-1.5 hover:bg-slate-50 rounded-xl transition-all cursor-pointer"
@@ -515,7 +554,7 @@ const Dashboard = () => {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-3 sm:p-6 pb-24 md:pb-6 custom-scrollbar bg-slate-100/90 md:bg-slate-50">
+        <main ref={mainRef} className="flex-1 overflow-y-auto overscroll-contain p-3 sm:p-6 pb-24 md:pb-6 custom-scrollbar bg-slate-100/90 md:bg-slate-50">
           {error && (
             <div className="mb-6 flex items-center justify-between p-4 bg-red-50 border border-red-100 text-red-700 rounded-xl animate-bounce-short">
               <div className="flex items-center gap-3">
@@ -540,7 +579,7 @@ const Dashboard = () => {
         </footer>
 
         {/* MOBILE BOTTOM NAVIGATION BAR (< md) */}
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-300 px-2 py-1.5 shadow-[0_-4px_24px_rgba(0,0,0,0.1)] flex items-center justify-around pb-[max(0.6rem,env(safe-area-inset-bottom))]">
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-300 px-1.5 py-1.5 shadow-[0_-4px_24px_rgba(0,0,0,0.1)] flex items-center justify-around gap-0.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] touch-manipulation select-none">
           <BottomNavLink
             to="/dashboard"
             icon={<LayoutDashboard size={20} />}
@@ -591,14 +630,15 @@ const Dashboard = () => {
             </>
           )}
           <button
+            type="button"
             onClick={() => setMobileHubOpen(true)}
-            className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all cursor-pointer active:scale-95 ${mobileHubOpen ? 'text-blue-600 font-bold' : 'text-slate-500 hover:text-slate-700'
+            className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer active:scale-95 ${mobileHubOpen ? 'text-blue-600 font-bold' : 'text-slate-500 hover:text-slate-700'
               }`}
           >
             <div className={`p-1.5 rounded-xl transition-all ${mobileHubOpen ? 'bg-blue-600 text-white shadow-md shadow-blue-500/25 scale-105' : 'bg-slate-100 text-slate-600'}`}>
               <Grid size={18} />
             </div>
-            <span className="text-[10px] tracking-tight mt-0.5 font-medium">App Hub</span>
+            <span className="text-[10px] tracking-tight mt-0.5 font-medium truncate max-w-full">App Hub</span>
           </button>
         </nav>
 
@@ -612,11 +652,21 @@ const Dashboard = () => {
             />
 
             {/* Bottom Sheet Drawer */}
-            <div className="relative w-full max-h-[88vh] bg-white rounded-t-[28px] shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-300 border-t border-slate-100 z-10">
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-h-[88dvh] bg-white rounded-t-[28px] shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-300 border-t border-slate-100 z-10"
+            >
               {/* Drag Indicator & Header */}
               <div className="pt-3 pb-2.5 px-5 flex flex-col items-center border-b border-slate-100 shrink-0">
-                <div className="w-12 h-1.5 bg-slate-200 rounded-full mb-3" />
-                <div className="w-full flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setMobileHubOpen(false)}
+                  aria-label="Close App Hub"
+                  className="w-14 py-1 flex justify-center cursor-pointer"
+                >
+                  <div className="w-12 h-1.5 bg-slate-200 rounded-full" />
+                </button>
+                <div className="w-full flex items-center justify-between mt-1">
                   <div className="flex items-center gap-2.5">
                     <div className="w-7 h-7 rounded-lg overflow-hidden bg-slate-900 border border-slate-200 shadow-2xs">
                       <img src="/official-logo.jpg" alt="Logo" className="w-full h-full object-cover" />
@@ -627,10 +677,12 @@ const Dashboard = () => {
                     </div>
                   </div>
                   <button
+                    type="button"
                     onClick={() => setMobileHubOpen(false)}
-                    className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors cursor-pointer"
+                    aria-label="Close App Hub"
+                    className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors cursor-pointer shrink-0"
                   >
-                    <X size={16} />
+                    <X size={18} />
                   </button>
                 </div>
               </div>
@@ -1027,7 +1079,7 @@ const SidebarLink = ({ to, icon, label, collapsed, active, onClick }) => (
 const BottomNavLink = ({ to, icon, label, active }) => (
   <Link
     to={to}
-    className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all active:scale-95 ${active
+    className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all active:scale-95 ${active
         ? 'text-blue-700 font-extrabold'
         : 'text-slate-500 hover:text-slate-800'
       }`}
@@ -1035,7 +1087,7 @@ const BottomNavLink = ({ to, icon, label, active }) => (
     <div className={`p-1.5 rounded-xl transition-all ${active ? 'bg-blue-100 text-blue-700 scale-105 shadow-2xs' : ''}`}>
       {icon}
     </div>
-    <span className="text-[10px] tracking-tight mt-0.5">{label}</span>
+    <span className="text-[10px] tracking-tight mt-0.5 truncate max-w-full">{label}</span>
   </Link>
 );
 

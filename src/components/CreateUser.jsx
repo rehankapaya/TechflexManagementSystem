@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import { auth, db } from '../firebase.js';
 import { useData } from '../contexts/DataContext';
 import { createUserWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
 import { ref, set, remove, update } from 'firebase/database';
 import toast from 'react-hot-toast';
-import ImageCropModal from './ImageCropModal';
+const ImageCropModal = lazy(() => import('./ImageCropModal'));
+import { useModalClose } from '../hooks/useModalClose';
 import {
   UserPlus,
   Users,
@@ -43,6 +44,7 @@ const CreateUser = () => {
 
   const [showEditModal, setShowEditModal] = useState(false);
   const [editFormData, setEditFormData] = useState(null);
+  useModalClose(showEditModal && Boolean(editFormData), () => setShowEditModal(false));
 
   const roles = [
     { value: 'admin', label: 'Admin', icon: Crown, color: 'text-purple-600 bg-purple-50 border-purple-200' },
@@ -445,19 +447,27 @@ const CreateUser = () => {
 
       {/* EDIT USER MODAL */}
       {showEditModal && editFormData && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 w-full max-w-md space-y-5 animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setShowEditModal(false); }}
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-50"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95"
+          >
+            <div className="px-5 py-4 flex items-center justify-between border-b border-slate-100 shrink-0 bg-slate-50/60">
               <h3 className="text-base font-bold text-slate-900 tracking-tight">Edit User Profile</h3>
               <button
+                type="button"
+                aria-label="Close Dialog"
                 onClick={() => setShowEditModal(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
+                className="w-9 h-9 rounded-full bg-slate-100 text-slate-500 hover:text-slate-700 hover:bg-slate-200 flex items-center justify-center cursor-pointer shrink-0"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleUpdateUser} className="space-y-4">
+            <form onSubmit={handleUpdateUser} className="p-5 sm:p-6 overflow-y-auto overscroll-contain space-y-4 flex-1">
               {/* Photo picker in edit modal */}
               <div className="flex items-center gap-3.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <div className="relative group shrink-0">
@@ -584,12 +594,16 @@ const CreateUser = () => {
       )}
 
       {/* CROP MODAL FOR USER / STAFF IMAGE */}
-      <ImageCropModal
-        isOpen={cropModalData.isOpen}
-        imageSrc={cropModalData.imageSrc}
-        onClose={() => setCropModalData({ isOpen: false, imageSrc: '', target: null })}
-        onCropComplete={handleCropComplete}
-      />
+      {cropModalData.isOpen && (
+        <Suspense fallback={null}>
+          <ImageCropModal
+            isOpen={cropModalData.isOpen}
+            imageSrc={cropModalData.imageSrc}
+            onClose={() => setCropModalData({ isOpen: false, imageSrc: '', target: null })}
+            onCropComplete={handleCropComplete}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

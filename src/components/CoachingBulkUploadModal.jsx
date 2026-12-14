@@ -16,6 +16,7 @@ import {
 import toast from 'react-hot-toast';
 import { ref, push, set, update } from 'firebase/database';
 import { db } from '../firebase';
+import { useModalClose } from '../hooks/useModalClose';
 import {
   downloadCoachingStudentSample,
   parseCoachingStudentUpload
@@ -33,6 +34,8 @@ const CoachingBulkUploadModal = ({
   const [isImporting, setIsImporting] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const fileInputRef = useRef(null);
+
+  useModalClose(isOpen, onClose, isImporting);
 
   if (!isOpen) return null;
 
@@ -173,8 +176,14 @@ const CoachingBulkUploadModal = ({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/70 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+    <div
+      onClick={(e) => { if (e.target === e.currentTarget && !isImporting) onClose(); }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/70 backdrop-blur-xs animate-in fade-in duration-200"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[92dvh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+      >
         
         {/* MODAL HEADER */}
         <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/50">
@@ -197,7 +206,7 @@ const CoachingBulkUploadModal = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={downloadCoachingStudentSample}
@@ -212,7 +221,8 @@ const CoachingBulkUploadModal = ({
               type="button"
               onClick={onClose}
               disabled={isImporting}
-              className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer transition-colors"
+              aria-label="Close Dialog"
+              className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-700 flex items-center justify-center cursor-pointer transition-colors shrink-0"
             >
               <X size={18} />
             </button>

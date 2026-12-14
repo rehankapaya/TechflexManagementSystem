@@ -9,6 +9,7 @@ import {
   Crop,
   Move
 } from 'lucide-react';
+import { useModalClose } from '../hooks/useModalClose';
 
 const VIEWPORT_SIZE = 280; // Size of square crop viewport in pixels
 const OUTPUT_SIZE = 360;   // Final output image dimensions (360x360)
@@ -23,6 +24,7 @@ const ImageCropModal = ({ isOpen, imageSrc, onClose, onCropComplete }) => {
   const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 });
   const [baseScale, setBaseScale] = useState(1);
   const [previewUrl, setPreviewUrl] = useState('');
+  useModalClose(Boolean(isOpen && imageSrc), onClose);
 
   const imgRef = useRef(null);
   const viewportRef = useRef(null);
@@ -203,7 +205,8 @@ const ImageCropModal = ({ isOpen, imageSrc, onClose, onCropComplete }) => {
 
   return (
     <div
-      className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[100] flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
     >
@@ -217,7 +220,7 @@ const ImageCropModal = ({ isOpen, imageSrc, onClose, onCropComplete }) => {
       />
 
       <div
-        className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-200"
+        className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full max-h-[92dvh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -244,7 +247,7 @@ const ImageCropModal = ({ isOpen, imageSrc, onClose, onCropComplete }) => {
           <div
             ref={viewportRef}
             style={{ width: VIEWPORT_SIZE, height: VIEWPORT_SIZE }}
-            className="relative overflow-hidden cursor-grab active:cursor-grabbing rounded-2xl border-2 border-blue-500/80 shadow-2xl bg-black"
+            className="relative overflow-hidden cursor-grab active:cursor-grabbing rounded-2xl border-2 border-blue-500/80 shadow-2xl bg-black touch-none"
             onMouseDown={handleMouseDown}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}

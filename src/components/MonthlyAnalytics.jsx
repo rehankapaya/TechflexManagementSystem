@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useData } from '../contexts/DataContext';
-import * as XLSX from 'xlsx';
 import toast from 'react-hot-toast';
 import BalanceSheet from './BalanceSheet';
 import {
@@ -346,11 +345,12 @@ const MonthlyAnalytics = () => {
   }, [analyticsScope, compFeeData, coachingFeeData]);
 
   // Export functions
-  const exportMonthly = () => {
+  const exportMonthly = async () => {
     if (activeTableData.length === 0) {
       toast.error("No data to export for this period");
       return;
     }
+    const XLSX = await import('xlsx');
     const worksheet = XLSX.utils.json_to_sheet(
       activeTableData.map(f => ({
         "Unit / Institute": f.unit,
@@ -365,7 +365,8 @@ const MonthlyAnalytics = () => {
     toast.success(`Exported ${analyticsScope} report for ${month} ${year}`);
   };
 
-  const exportYearly = () => {
+  const exportYearly = async () => {
+    const XLSX = await import('xlsx');
     const exportData = activeYearlyComparison.map(item => ({
       Month: item.month,
       Year: year,

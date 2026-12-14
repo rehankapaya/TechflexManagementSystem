@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import { db } from '../firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { ref, push, set, remove, update } from 'firebase/database';
 import toast from 'react-hot-toast';
 import { MONTHS_FULL, normalizeMonth } from '../utils/monthUtils';
-import ImageCropModal from './ImageCropModal';
+const ImageCropModal = lazy(() => import('./ImageCropModal'));
+import { useModalClose } from '../hooks/useModalClose';
 import {
   Banknote,
   Users,
@@ -36,6 +37,9 @@ const StaffSalary = () => {
   const [editingStaffId, setEditingStaffId] = useState(null);
   const [showEditSalaryModal, setShowEditSalaryModal] = useState(false);
   const [editFormData, setEditFormData] = useState(null);
+
+  useModalClose(showEditSalaryModal && Boolean(editFormData), () => setShowEditSalaryModal(false));
+  useModalClose(showStaffModal, () => setShowStaffModal(false));
 
   // Filters
   const [filterMonth, setFilterMonth] = useState(new Date().getMonth() + 1);
@@ -504,19 +508,27 @@ const StaffSalary = () => {
 
       {/* EDIT SALARY MODAL */}
       {showEditSalaryModal && editFormData && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 w-full max-w-md space-y-5 animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setShowEditSalaryModal(false); }}
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-50"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95"
+          >
+            <div className="px-5 py-4 flex items-center justify-between border-b border-slate-100 shrink-0 bg-slate-50/60">
               <h3 className="text-base font-bold text-slate-900 tracking-tight">Edit Salary Record</h3>
               <button
+                type="button"
+                aria-label="Close Dialog"
                 onClick={() => setShowEditSalaryModal(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
+                className="w-9 h-9 rounded-full bg-slate-100 text-slate-500 hover:text-slate-700 hover:bg-slate-200 flex items-center justify-center cursor-pointer shrink-0"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleUpdateSalary} className="space-y-4">
+            <form onSubmit={handleUpdateSalary} className="p-5 sm:p-6 overflow-y-auto overscroll-contain space-y-4 flex-1">
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">
                   Payment Date
@@ -622,20 +634,29 @@ const StaffSalary = () => {
 
       {/* MANAGE STAFF DIRECTORY MODAL */}
       {showStaffModal && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 w-full max-w-xl space-y-5 animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setShowStaffModal(false); }}
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-50"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-xl max-h-[92dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95"
+          >
+            <div className="px-5 py-4 flex items-center justify-between border-b border-slate-100 shrink-0 bg-slate-50/60">
               <h3 className="text-base font-bold text-slate-900 tracking-tight flex items-center gap-2">
                 <Users size={18} className="text-blue-600" />
                 <span>Staff Directory</span>
               </h3>
               <button
+                type="button"
+                aria-label="Close Dialog"
                 onClick={() => setShowStaffModal(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                className="w-9 h-9 rounded-full bg-slate-100 text-slate-500 hover:text-slate-700 hover:bg-slate-200 flex items-center justify-center cursor-pointer shrink-0"
               >
                 <X size={18} />
               </button>
             </div>
+            <div className="p-5 sm:p-6 overflow-y-auto overscroll-contain space-y-5 flex-1">
 
             {/* Add or Edit Staff Member */}
             <form onSubmit={handleAddStaff} className="p-4 bg-slate-50/80 rounded-2xl border border-slate-200/80 space-y-3.5">
@@ -830,17 +851,22 @@ const StaffSalary = () => {
                 <div className="p-8 text-center text-slate-400 text-xs">No staff members in directory.</div>
               )}
             </div>
+            </div>
           </div>
         </div>
       )}
 
       {/* IMAGE CROP MODAL FOR STAFF IMAGE */}
-      <ImageCropModal
-        isOpen={cropModalData.isOpen}
-        imageSrc={cropModalData.imageSrc}
-        onClose={() => setCropModalData({ isOpen: false, imageSrc: '' })}
-        onCropComplete={handleCropComplete}
-      />
+      {cropModalData.isOpen && (
+        <Suspense fallback={null}>
+          <ImageCropModal
+            isOpen={cropModalData.isOpen}
+            imageSrc={cropModalData.imageSrc}
+            onClose={() => setCropModalData({ isOpen: false, imageSrc: '' })}
+            onCropComplete={handleCropComplete}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

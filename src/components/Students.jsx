@@ -1,11 +1,11 @@
 import { useSearchParams } from 'react-router-dom';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { db } from '../firebase.js';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { ref, set, push, onValue, remove, update } from 'firebase/database';
-import * as XLSX from 'xlsx';
 import toast from 'react-hot-toast';
+import { useModalClose, useIsMobile } from '../hooks/useModalClose';
 import {
   Search,
   Download,
@@ -38,9 +38,9 @@ import {
   FileText
 } from 'lucide-react';
 import { parseLocalDateMidday } from '../utils/monthUtils';
-import ContactSyncModal from './ContactSyncModal';
-import ImageCropModal from './ImageCropModal';
-import AdmissionFormScannerModal from './AdmissionFormScannerModal';
+const ContactSyncModal = lazy(() => import('./ContactSyncModal'));
+const ImageCropModal = lazy(() => import('./ImageCropModal'));
+const AdmissionFormScannerModal = lazy(() => import('./AdmissionFormScannerModal'));
 import { syncStudentToGoogleContacts, normalizePhoneNumber } from '../services/contactSyncService';
 import { processProfileImage } from '../utils/imageUtils';
 
@@ -60,6 +60,16 @@ const Students = () => {
   const [enlargedPhoto, setEnlargedPhoto] = useState(null);
   const [showContactSyncModal, setShowContactSyncModal] = useState(false);
   const [showMobileFilterDrawer, setShowMobileFilterDrawer] = useState(false);
+  const [displayLimit, setDisplayLimit] = useState(30);
+  const isMobile = useIsMobile();
+
+  useModalClose(Boolean(isEditing), () => setIsEditing(null), loading);
+  useModalClose(Boolean(viewingStudent && !enlargedPhoto), () => setViewingStudent(null));
+  useModalClose(Boolean(enlargedPhoto), () => setEnlargedPhoto(null));
+
+  useEffect(() => {
+    setDisplayLimit(30);
+  }, [searchTerm, filterCourse, statusFilter, laptopFilter, sortOrder]);
 
   useEffect(() => {
     const q = searchParams.get('search') || searchParams.get('id');
@@ -192,12 +202,13 @@ const Students = () => {
     return [];
   };
 
-  const downloadExcel = () => {
+  const downloadExcel = async () => {
     if (filteredStudents.length === 0) {
       toast.error("No data available to export");
       return;
     }
 
+    const XLSX = await import('xlsx');
     const excelData = filteredStudents.map(s => ({
       "Student ID": s.student_id,
       "Name": s.name,
@@ -1117,15 +1128,16 @@ const Students = () => {
         </div>
       </div>
 
-      {/* MOBILE CARDS VIEW (< md) */}
-      <div className="block md:hidden space-y-3.5">
+      {/* MOBILE CARDS VIEW (< md) OR DESKTOP TABLE (>= md) */}
+      {isMobile ? (
+      <div className="space-y-3.5">
         {filteredStudents.length === 0 ? (
           <div className="p-8 text-center text-slate-500 bg-white rounded-2xl border border-slate-300/80 shadow-xs">
             <User size={36} className="mx-auto mb-2 opacity-30 text-slate-400" />
             <p className="text-sm font-semibold">No students match your filter criteria</p>
           </div>
         ) : (
-          filteredStudents.map((s) => {
+          filteredStudents.slice(0, displayLimit).map((s) => {
             const isStudentActive = !s.status || s.status === 'active';
             return (
               <div
@@ -1142,6 +1154,8 @@ const Students = () => {
                       <img
                         src={s.profile_image}
                         alt={s.name}
+                        loading="lazy"
+                        decoding="async"
                         onClick={() => setViewingStudent(s)}
                         className="w-13 h-13 rounded-2xl object-cover border-2 border-slate-200 shadow-xs shrink-0 cursor-pointer"
                       />
@@ -1297,9 +1311,9 @@ const Students = () => {
           })
         )}
       </div>
-
-      {/* DESKTOP TABLE (>= md) */}
-      <div className="hidden md:block bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
+      ) : (
+      /* DESKTOP TABLE (>= md) */
+      <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50/80 text-slate-500 text-xs font-semibold uppercase tracking-wider border-b border-slate-200">
@@ -1323,7 +1337,7 @@ const Students = () => {
                   </td>
                 </tr>
               ) : (
-                filteredStudents.map((s) => {
+                filteredStudents.slice(0, displayLimit).map((s) => {
                   const isStudentActive = !s.status || s.status === 'active';
                   return (
                     <tr key={s.id} className="hover:bg-slate-50/60 transition-colors group">
@@ -1341,6 +1355,8 @@ const Students = () => {
                             <img
                               src={s.profile_image}
                               alt={s.name}
+                              loading="lazy"
+                              decoding="async"
                               onClick={() => setViewingStudent(s)}
                               className="w-9 h-9 rounded-xl object-cover border border-slate-200/80 shadow-xs shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
                               title="Click to view profile"
@@ -1513,27 +1529,57 @@ const Students = () => {
           </table>
         </div>
       </div>
+      )}
+
+      {/* CLIENT-SIDE PAGINATION / LOAD MORE */}
+      {filteredStudents.length > displayLimit && (
+        <div className="flex items-center justify-center gap-2.5 pt-2">
+          <button
+            type="button"
+            onClick={() => setDisplayLimit((prev) => prev + 30)}
+            className="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-bold shadow-xs transition-all cursor-pointer"
+          >
+            Load 30 More ({Math.min(displayLimit, filteredStudents.length)} of {filteredStudents.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setDisplayLimit(filteredStudents.length)}
+            className="px-4 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-bold transition-all cursor-pointer"
+          >
+            Show All ({filteredStudents.length})
+          </button>
+        </div>
+      )}
 
       {/* EDIT MODAL DIALOG */}
       {isEditing && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-2xl w-full p-6 animate-in zoom-in-95">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-5">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget && !loading) setIsEditing(null); }}
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-2.5 sm:p-4 animate-in fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-2xl w-full max-h-[92dvh] flex flex-col overflow-hidden animate-in zoom-in-95"
+          >
+            <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-100 shrink-0 bg-slate-50/60">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
                   <Edit2 size={16} />
                 </div>
-                <h3 className="font-bold text-slate-800 text-lg">Edit Student Profile</h3>
+                <h3 className="font-bold text-slate-800 text-base sm:text-lg truncate">Edit Student Profile</h3>
               </div>
               <button
+                type="button"
+                aria-label="Close Dialog"
                 onClick={() => setIsEditing(null)}
-                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition-colors"
+                disabled={loading}
+                className="w-9 h-9 rounded-full bg-slate-100 text-slate-500 hover:text-slate-700 hover:bg-slate-200 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="p-5 sm:p-6 overflow-y-auto overscroll-contain space-y-4 flex-1">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
@@ -1818,9 +1864,12 @@ const Students = () => {
 
       {/* VIEW STUDENT DETAILS MODAL */}
       {viewingStudent && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setViewingStudent(null); }}
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-2.5 sm:p-4 animate-in fade-in duration-200"
+        >
           <div 
-            className="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-2xl w-full flex flex-col max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-200"
+            className="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-2xl w-full flex flex-col max-h-[90dvh] overflow-hidden animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
@@ -2103,28 +2152,40 @@ const Students = () => {
         </div>
       )}
       {/* PHONE & WHATSAPP CONTACT SYNC MODAL */}
-      <ContactSyncModal
-        isOpen={showContactSyncModal}
-        onClose={() => setShowContactSyncModal(false)}
-        students={students}
-      />
+      {showContactSyncModal && (
+        <Suspense fallback={null}>
+          <ContactSyncModal
+            isOpen={showContactSyncModal}
+            onClose={() => setShowContactSyncModal(false)}
+            students={students}
+          />
+        </Suspense>
+      )}
 
       {/* ADMISSION FORM SCANNER MODAL */}
-      <AdmissionFormScannerModal
-        isOpen={isAdmissionScannerOpen}
-        onClose={() => setIsAdmissionScannerOpen(false)}
-        onApply={handleAdmissionFormApplied}
-        courses={courses}
-        mode="computer"
-      />
+      {isAdmissionScannerOpen && (
+        <Suspense fallback={null}>
+          <AdmissionFormScannerModal
+            isOpen={isAdmissionScannerOpen}
+            onClose={() => setIsAdmissionScannerOpen(false)}
+            onApply={handleAdmissionFormApplied}
+            courses={courses}
+            mode="computer"
+          />
+        </Suspense>
+      )}
 
       {/* INTERACTIVE SQUARE IMAGE CROP MODAL */}
-      <ImageCropModal
-        isOpen={cropModalData.isOpen}
-        imageSrc={cropModalData.imageSrc}
-        onClose={() => setCropModalData({ isOpen: false, imageSrc: '', target: null })}
-        onCropComplete={handleCropComplete}
-      />
+      {cropModalData.isOpen && (
+        <Suspense fallback={null}>
+          <ImageCropModal
+            isOpen={cropModalData.isOpen}
+            imageSrc={cropModalData.imageSrc}
+            onClose={() => setCropModalData({ isOpen: false, imageSrc: '', target: null })}
+            onCropComplete={handleCropComplete}
+          />
+        </Suspense>
+      )}
 
       {/* FULL PHOTO LIGHTBOX PREVIEW */}
       {enlargedPhoto && (

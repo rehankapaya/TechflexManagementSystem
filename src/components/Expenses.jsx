@@ -6,6 +6,7 @@ import { ref, push, set, remove } from 'firebase/database';
 import { downloadExpenseSample, parseExcelUpload, exportExpenses } from '../utils/bulkUpload';
 import toast from 'react-hot-toast';
 import { MONTHS_FULL } from '../utils/monthUtils';
+import { useModalClose } from '../hooks/useModalClose';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell } from 'recharts';
 import {
   Receipt,
@@ -31,6 +32,7 @@ const Expenses = () => {
   const [filterYear, setFilterYear] = useState(new Date().getFullYear());
   const [showEditExpenseModal, setShowEditExpenseModal] = useState(false);
   const [editFormData, setEditFormData] = useState(null);
+  useModalClose(showEditExpenseModal && Boolean(editFormData), () => setShowEditExpenseModal(false));
 
   const today = new Date().toISOString().split('T')[0];
   const [formData, setFormData] = useState({
@@ -393,11 +395,10 @@ const Expenses = () => {
                   <div key={`mob_exp_${e.id}`} className="p-4 space-y-2.5 bg-white rounded-2xl border border-slate-300 shadow-[0_2px_8px_rgba(15,23,42,0.05)]">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border uppercase tracking-wider ${
-                          e.courseName === 'General'
+                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border uppercase tracking-wider ${e.courseName === 'General'
                             ? 'bg-slate-100 text-slate-800 border-slate-300'
                             : 'bg-amber-100 text-amber-900 border-amber-300'
-                        }`}>
+                          }`}>
                           {e.courseName}
                         </span>
                         <span className="font-mono text-xs font-semibold text-slate-500">
@@ -467,11 +468,10 @@ const Expenses = () => {
                           {new Date(e.date).toLocaleDateString('en-GB')}
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${
-                            e.courseName === 'General'
+                          <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${e.courseName === 'General'
                               ? 'bg-slate-100 text-slate-700 border-slate-200'
                               : 'bg-amber-50 text-amber-800 border-amber-200'
-                          }`}>
+                            }`}>
                             {e.courseName}
                           </span>
                         </td>
@@ -522,19 +522,27 @@ const Expenses = () => {
 
       {/* EDIT EXPENSE MODAL */}
       {showEditExpenseModal && editFormData && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 w-full max-w-md space-y-5 animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setShowEditExpenseModal(false); }}
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-50"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95"
+          >
+            <div className="px-5 py-4 flex items-center justify-between border-b border-slate-100 shrink-0 bg-slate-50/60">
               <h3 className="text-base font-bold text-slate-900 tracking-tight">Edit Expense Record</h3>
               <button
+                type="button"
+                aria-label="Close Dialog"
                 onClick={() => setShowEditExpenseModal(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
+                className="w-9 h-9 rounded-full bg-slate-100 text-slate-500 hover:text-slate-700 hover:bg-slate-200 flex items-center justify-center cursor-pointer shrink-0"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleUpdateExpense} className="space-y-4">
+            <form onSubmit={handleUpdateExpense} className="p-5 sm:p-6 overflow-y-auto overscroll-contain space-y-4 flex-1">
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">
                   Date

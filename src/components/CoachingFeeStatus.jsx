@@ -1,11 +1,10 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, lazy, Suspense } from 'react';
 import { useData } from '../contexts/DataContext';
 import { useNavigate } from 'react-router-dom';
-import * as XLSX from 'xlsx';
 import toast from 'react-hot-toast';
 import { MONTHS_SHORT, getCanonicalShortMonth, getMonthIndex, getCoachingStudentEnrollmentMonthDate, parseEnrollmentMonthDate } from '../utils/monthUtils';
 import { COACHING_GRADES } from './CoachingStudents';
-import CoachingFeeBulkUploadModal from './CoachingFeeBulkUploadModal';
+const CoachingFeeBulkUploadModal = lazy(() => import('./CoachingFeeBulkUploadModal'));
 import {
   getStudentSessionForDate,
   DEFAULT_ACADEMIC_SESSIONS,
@@ -160,12 +159,13 @@ const CoachingFeeStatus = () => {
   }, [reportData]);
 
   // Export to Excel
-  const exportReport = () => {
+  const exportReport = async () => {
     if (!filteredData.length) {
       toast.error("No data to export");
       return;
     }
 
+    const XLSX = await import('xlsx');
     const exportRows = filteredData.map(r => ({
       "Roll No": r.roll_no,
       "Student Name": r.name,
@@ -452,14 +452,18 @@ const CoachingFeeStatus = () => {
       </div>
 
       {/* COACHING FEE BULK UPLOAD MODAL */}
-      <CoachingFeeBulkUploadModal
-        isOpen={isBulkUploadOpen}
-        onClose={() => setIsBulkUploadOpen(false)}
-        existingStudents={coachingStudents}
-        onSuccess={() => {
-          toast.success("Coaching fee records refreshed!");
-        }}
-      />
+      {isBulkUploadOpen && (
+        <Suspense fallback={null}>
+          <CoachingFeeBulkUploadModal
+            isOpen={isBulkUploadOpen}
+            onClose={() => setIsBulkUploadOpen(false)}
+            existingStudents={coachingStudents}
+            onSuccess={() => {
+              toast.success("Coaching fee records refreshed!");
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };
