@@ -348,7 +348,7 @@ const FeeStatus = () => {
       </div>
 
       {/* FILTER CONTROLS BAR */}
-      <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-4">
+      <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200/80 shadow-xs space-y-2.5 md:space-y-0">
         {/* MOBILE FILTER BAR (< md) */}
         <div className="block md:hidden space-y-2">
           <div className="relative">
@@ -421,62 +421,63 @@ const FeeStatus = () => {
               </select>
             </div>
           )}
+
+          <div className="pt-2 border-t border-slate-100">
+            <MonthFilterBar filter={monthFilter} accent="blue" compact />
+          </div>
         </div>
 
-        {/* DESKTOP FILTER BAR (>= md) */}
-        <div className="hidden md:grid md:grid-cols-3 gap-4">
+        {/* DESKTOP SINGLE-ROW FILTER BAR (>= md) */}
+        <div className="hidden md:flex flex-wrap items-center gap-2">
           {/* Search */}
-          <div>
-            <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
-              Search Student
-            </label>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-              <input
-                type="text"
-                placeholder="Name or ID..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
-              />
-            </div>
+          <div className="relative flex-1 min-w-[140px]">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+            <input
+              type="text"
+              placeholder="Search student or ID..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full h-9 pl-8 pr-7 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                title="Clear search"
+              >
+                <X size={13} />
+              </button>
+            )}
           </div>
 
           {/* Enrollment Status */}
-          <div>
-            <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
-              Student Status
-            </label>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-            >
-              <option value="active">Active Only</option>
-              <option value="inactive">Inactive Only</option>
-              <option value="all">All Statuses</option>
-            </select>
-          </div>
+          <select
+            aria-label="Student Status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="h-9 px-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer shrink-0"
+          >
+            <option value="active">Active Only</option>
+            <option value="inactive">Inactive Only</option>
+            <option value="all">All Statuses</option>
+          </select>
 
           {/* Course Filter */}
-          <div>
-            <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
-              Filter Course
-            </label>
-            <select
-              value={selectedCourseFilter}
-              onChange={(e) => setSelectedCourseFilter(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-            >
-              <option value="">All Courses</option>
-              {coursesList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </div>
-        </div>
+          <select
+            aria-label="Filter Course"
+            value={selectedCourseFilter}
+            onChange={(e) => setSelectedCourseFilter(e.target.value)}
+            className="h-9 px-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 max-w-[155px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer shrink-0"
+          >
+            <option value="">All Courses</option>
+            {coursesList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
 
-        {/* UNIFIED MONTH FILTER (Single / Multi-Month / Range) */}
-        <div className="pt-3 border-t border-slate-100">
-          <MonthFilterBar filter={monthFilter} accent="blue" />
+          <div className="hidden lg:block w-px h-5 bg-slate-200 shrink-0" />
+
+          {/* UNIFIED MONTH FILTER (Single / Multi-Month / Range) */}
+          <MonthFilterBar filter={monthFilter} accent="blue" compact />
         </div>
       </div>
 

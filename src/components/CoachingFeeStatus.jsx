@@ -25,7 +25,8 @@ import {
   GraduationCap,
   DollarSign,
   ArrowRight,
-  Upload
+  Upload,
+  X
 } from 'lucide-react';
 
 const CoachingFeeStatus = () => {
@@ -308,57 +309,72 @@ const CoachingFeeStatus = () => {
       </div>
 
       {/* SEARCH AND FILTERS */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-300 md:border-slate-200/80 shadow-xs space-y-4">
-        <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+      <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-300 md:border-slate-200/80 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[120px]">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
             <input
               type="text"
-              placeholder="Search student by name, roll no (TFC-001), phone..."
+              placeholder="Search name, roll no..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
+              className="w-full h-9 pl-8 pr-7 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
             />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                title="Clear search"
+              >
+                <X size={13} />
+              </button>
+            )}
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 w-full sm:w-auto">
             <select
+              aria-label="Session"
               value={selectedSession}
               onChange={(e) => setSelectedSession(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none cursor-pointer shrink-0"
+              className="h-9 px-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none cursor-pointer flex-1 sm:flex-initial max-w-[125px]"
             >
               <option value="ALL">All Sessions</option>
               {DEFAULT_ACADEMIC_SESSIONS.map(sess => (
-                <option key={sess} value={sess}>Session {formatSessionDisplay(sess)}</option>
+                <option key={sess} value={sess}>{formatSessionDisplay(sess)}</option>
               ))}
             </select>
 
             <select
+              aria-label="Class or Grade"
               value={selectedGrade}
               onChange={(e) => setSelectedGrade(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none cursor-pointer shrink-0"
+              className="h-9 px-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none cursor-pointer flex-1 sm:flex-initial max-w-[115px]"
             >
-              <option value="ALL">All Classes / Grades</option>
+              <option value="ALL">All Classes</option>
               {COACHING_GRADES.map(g => (
                 <option key={g} value={g}>{g}</option>
               ))}
             </select>
 
             <select
+              aria-label="Fee Status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none cursor-pointer shrink-0"
+              className="h-9 px-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none cursor-pointer flex-1 sm:flex-initial max-w-[100px]"
             >
-              <option value="ALL">All Statuses</option>
-              <option value="PAID">Paid in Full</option>
-              <option value="PARTIAL">Partially Paid</option>
-              <option value="UNPAID">Unpaid / Due</option>
+              <option value="ALL">All Status</option>
+              <option value="PAID">Paid</option>
+              <option value="PARTIAL">Partial</option>
+              <option value="UNPAID">Unpaid</option>
             </select>
           </div>
-        </div>
 
-        <div className="pt-3 border-t border-slate-100">
-          <MonthFilterBar filter={monthFilter} accent="emerald" />
+          <div className="hidden xl:block w-px h-5 bg-slate-200 shrink-0" />
+
+          <div className="w-full sm:w-auto">
+            <MonthFilterBar filter={monthFilter} accent="emerald" compact />
+          </div>
         </div>
       </div>
 
