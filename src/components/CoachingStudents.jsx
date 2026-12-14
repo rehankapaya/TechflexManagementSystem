@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 const ImageCropModal = lazy(() => import('./ImageCropModal'));
+const ImagePreviewModal = lazy(() => import('./ImagePreviewModal'));
 const AdmissionFormScannerModal = lazy(() => import('./AdmissionFormScannerModal'));
 const CoachingBulkUploadModal = lazy(() => import('./CoachingBulkUploadModal'));
 const CoachingReenrollModal = lazy(() => import('./CoachingReenrollModal'));
@@ -52,7 +53,8 @@ import {
   Smartphone,
   Eye,
   LayoutGrid,
-  List
+  List,
+  ZoomIn
 } from 'lucide-react';
 import { syncStudentToGoogleContacts, normalizePhoneNumber } from '../services/contactSyncService';
 
@@ -128,6 +130,7 @@ const CoachingStudents = () => {
   const [editingStudent, setEditingStudent] = useState(null);
   const [viewingStudent, setViewingStudent] = useState(null);
   const [reenrollingStudent, setReenrollingStudent] = useState(null);
+  const [enlargedPhoto, setEnlargedPhoto] = useState(null); // { src, title }
   const isMobile = useIsMobile();
 
   const today = new Date().toISOString().split('T')[0];
@@ -168,8 +171,8 @@ const CoachingStudents = () => {
   const [isAdmissionScannerOpen, setIsAdmissionScannerOpen] = useState(false);
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
 
-  useModalClose(showAddModal && !isAdmissionScannerOpen && !cropModalData.isOpen, () => setShowAddModal(false), isSubmitting);
-  useModalClose(Boolean(viewingStudent), () => setViewingStudent(null));
+  useModalClose(showAddModal && !isAdmissionScannerOpen && !cropModalData.isOpen && !enlargedPhoto, () => setShowAddModal(false), isSubmitting);
+  useModalClose(Boolean(viewingStudent) && !enlargedPhoto, () => setViewingStudent(null));
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -683,7 +686,9 @@ const CoachingStudents = () => {
                             alt={student.name}
                             loading="lazy"
                             decoding="async"
-                            className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0 shadow-2xs"
+                            onClick={() => setEnlargedPhoto({ src: photo, title: student.name })}
+                            className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0 shadow-2xs cursor-zoom-in hover:opacity-90 transition-opacity"
+                            title="Tap to zoom / enlarge photo"
                           />
                         ) : (
                           <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center font-extrabold text-base shrink-0 shadow-inner">
@@ -871,9 +876,9 @@ const CoachingStudents = () => {
                                     alt={student.name}
                                     loading="lazy"
                                     decoding="async"
-                                    onClick={() => setViewingStudent(student)}
-                                    className="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0 shadow-2xs cursor-pointer hover:opacity-90 transition-opacity"
-                                    title="Click to view full profile"
+                                    onClick={() => setEnlargedPhoto({ src: photo, title: student.name })}
+                                    className="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0 shadow-2xs cursor-zoom-in hover:opacity-90 transition-opacity"
+                                    title="Click to zoom / enlarge photo"
                                   />
                                 ) : (
                                   <div
@@ -1106,7 +1111,9 @@ const CoachingStudents = () => {
                                 alt={student.name}
                                 loading="lazy"
                                 decoding="async"
-                                className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0 shadow-2xs"
+                                onClick={() => setEnlargedPhoto({ src: photo, title: student.name })}
+                                className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0 shadow-2xs cursor-zoom-in hover:opacity-90 transition-opacity"
+                                title="Click to zoom / enlarge photo"
                               />
                             ) : (
                               <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center font-extrabold text-base shrink-0 shadow-inner">
@@ -1307,13 +1314,31 @@ const CoachingStudents = () => {
               {/* Photo Upload Thumbnail / Avatar Picker */}
               <div className="flex items-center gap-3.5 p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
                 <div className="relative group shrink-0">
-                  <div className="w-14 h-14 rounded-2xl overflow-hidden bg-slate-200 border-2 border-dashed border-slate-300 flex items-center justify-center shadow-inner">
+                  <div
+                    onClick={() => {
+                      if (formData.profile_image) {
+                        setEnlargedPhoto({
+                          src: formData.profile_image,
+                          title: editingStudent ? editingStudent.name : (formData.name || 'Student Photo')
+                        });
+                      }
+                    }}
+                    className={`w-14 h-14 rounded-2xl overflow-hidden bg-slate-200 border-2 border-dashed border-slate-300 flex items-center justify-center shadow-inner relative ${
+                      formData.profile_image ? 'cursor-zoom-in group' : ''
+                    }`}
+                    title={formData.profile_image ? 'Click to zoom & enlarge photo' : undefined}
+                  >
                     {formData.profile_image ? (
-                      <img
-                        src={formData.profile_image}
-                        alt="Preview"
-                        className="w-full h-full object-cover"
-                      />
+                      <>
+                        <img
+                          src={formData.profile_image}
+                          alt="Preview"
+                          className="w-full h-full object-cover"
+                        />
+                        <div className="absolute inset-0 bg-slate-950/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                          <ZoomIn size={16} />
+                        </div>
+                      </>
                     ) : (
                       <Users className="text-slate-400" size={24} />
                     )}
@@ -1335,16 +1360,29 @@ const CoachingStudents = () => {
                 </div>
 
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-800">Student Photo</span>
                     {formData.profile_image && (
-                      <button
-                        type="button"
-                        onClick={() => setFormData(prev => ({ ...prev, profile_image: '' }))}
-                        className="text-[10px] font-bold text-rose-600 hover:text-rose-700 hover:underline cursor-pointer"
-                      >
-                        Remove Photo
-                      </button>
+                      <div className="flex items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setEnlargedPhoto({
+                            src: formData.profile_image,
+                            title: editingStudent ? editingStudent.name : (formData.name || 'Student Photo')
+                          })}
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-md cursor-pointer transition-colors"
+                        >
+                          <ZoomIn size={11} />
+                          <span>Zoom / Enlarge</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFormData(prev => ({ ...prev, profile_image: '' }))}
+                          className="text-[10px] font-bold text-rose-600 hover:text-rose-700 hover:underline cursor-pointer"
+                        >
+                          Remove Photo
+                        </button>
+                      </div>
                     )}
                   </div>
                   <p className="text-[11px] text-slate-500 mt-0.5">
@@ -1671,11 +1709,23 @@ const CoachingStudents = () => {
             <div className="flex items-start justify-between gap-2 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
                 {viewingStudent.profile_image || viewingStudent.photo ? (
-                  <img
-                    src={viewingStudent.profile_image || viewingStudent.photo}
-                    alt={viewingStudent.name}
-                    className="w-14 h-14 rounded-2xl object-cover border border-slate-200 shadow-xs shrink-0"
-                  />
+                  <div
+                    onClick={() => setEnlargedPhoto({
+                      src: viewingStudent.profile_image || viewingStudent.photo,
+                      title: viewingStudent.name
+                    })}
+                    className="relative w-14 h-14 rounded-2xl overflow-hidden border border-slate-200 shadow-xs shrink-0 cursor-zoom-in group"
+                    title="Click to zoom / enlarge photo"
+                  >
+                    <img
+                      src={viewingStudent.profile_image || viewingStudent.photo}
+                      alt={viewingStudent.name}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-slate-950/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                      <ZoomIn size={16} />
+                    </div>
+                  </div>
                 ) : (
                   <div className="w-14 h-14 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-extrabold text-xl shrink-0">
                     {viewingStudent.name?.charAt(0) || 'S'}
@@ -1896,6 +1946,18 @@ const CoachingStudents = () => {
             onClose={() => setReenrollingStudent(null)}
             student={reenrollingStudent}
             onSuccess={() => setReenrollingStudent(null)}
+          />
+        </Suspense>
+      )}
+
+      {/* ZOOM / ENLARGE IMAGE LIGHTBOX */}
+      {enlargedPhoto && (
+        <Suspense fallback={null}>
+          <ImagePreviewModal
+            isOpen={Boolean(enlargedPhoto)}
+            imageSrc={enlargedPhoto.src}
+            title={enlargedPhoto.title}
+            onClose={() => setEnlargedPhoto(null)}
           />
         </Suspense>
       )}

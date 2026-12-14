@@ -40,6 +40,7 @@ import {
 import { parseLocalDateMidday } from '../utils/monthUtils';
 const ContactSyncModal = lazy(() => import('./ContactSyncModal'));
 const ImageCropModal = lazy(() => import('./ImageCropModal'));
+const ImagePreviewModal = lazy(() => import('./ImagePreviewModal'));
 const AdmissionFormScannerModal = lazy(() => import('./AdmissionFormScannerModal'));
 import { syncStudentToGoogleContacts, normalizePhoneNumber } from '../services/contactSyncService';
 import { processProfileImage } from '../utils/imageUtils';
@@ -63,9 +64,8 @@ const Students = () => {
   const [displayLimit, setDisplayLimit] = useState(30);
   const isMobile = useIsMobile();
 
-  useModalClose(Boolean(isEditing), () => setIsEditing(null), loading);
-  useModalClose(Boolean(viewingStudent && !enlargedPhoto), () => setViewingStudent(null));
-  useModalClose(Boolean(enlargedPhoto), () => setEnlargedPhoto(null));
+  useModalClose(Boolean(isEditing) && !enlargedPhoto && !cropModalData.isOpen, () => setIsEditing(null), loading);
+  useModalClose(Boolean(viewingStudent && !enlargedPhoto && !cropModalData.isOpen), () => setViewingStudent(null));
 
   useEffect(() => {
     setDisplayLimit(30);
@@ -1713,7 +1713,9 @@ const Students = () => {
                         <img
                           src={formData.profile_image}
                           alt="Profile Preview"
-                          className="w-14 h-14 rounded-xl object-cover border-2 border-blue-500 shadow-sm"
+                          onClick={() => setEnlargedPhoto(formData.profile_image)}
+                          className="w-14 h-14 rounded-xl object-cover border-2 border-blue-500 shadow-sm cursor-zoom-in"
+                          title="Click to zoom / enlarge photo"
                         />
                         <button
                           type="button"
@@ -1746,6 +1748,15 @@ const Students = () => {
                       </label>
                       {formData.profile_image && (
                         <>
+                          <button
+                            type="button"
+                            onClick={() => setEnlargedPhoto(formData.profile_image)}
+                            className="inline-flex items-center gap-1 text-xs text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer font-medium"
+                            title="Zoom & enlarge photo"
+                          >
+                            <ZoomIn size={12} />
+                            <span>Zoom</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => setCropModalData({ isOpen: true, imageSrc: formData.profile_image, target: 'form' })}
@@ -2187,33 +2198,16 @@ const Students = () => {
         </Suspense>
       )}
 
-      {/* FULL PHOTO LIGHTBOX PREVIEW */}
+      {/* FULL PHOTO LIGHTBOX PREVIEW WITH ZOOM */}
       {enlargedPhoto && (
-        <div 
-          className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-[120] flex items-center justify-center p-4 animate-in fade-in duration-150"
-          onClick={() => setEnlargedPhoto(null)}
-        >
-          <div 
-            className="relative max-w-md w-full bg-slate-900 rounded-3xl p-3 shadow-2xl border border-white/10 flex flex-col items-center animate-in zoom-in-95"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-full flex items-center justify-between pb-2 px-2 text-white/90">
-              <span className="text-xs font-semibold">{viewingStudent?.name || 'Student Photo'}</span>
-              <button
-                onClick={() => setEnlargedPhoto(null)}
-                className="p-1.5 rounded-lg hover:bg-white/10 text-white/70 hover:text-white transition-colors cursor-pointer"
-                title="Close"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <img
-              src={enlargedPhoto}
-              alt="Enlarged Student Profile"
-              className="w-full max-h-[70vh] object-contain rounded-2xl bg-black"
-            />
-          </div>
-        </div>
+        <Suspense fallback={null}>
+          <ImagePreviewModal
+            isOpen={Boolean(enlargedPhoto)}
+            imageSrc={enlargedPhoto}
+            title={viewingStudent?.name || formData.name || 'Student Photo'}
+            onClose={() => setEnlargedPhoto(null)}
+          />
+        </Suspense>
       )}
     </div>
   );
