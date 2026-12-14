@@ -423,7 +423,14 @@ const CoachingFeeStatus = () => {
 
                       <td className="py-3.5 px-4 text-center">
                         <button
-                          onClick={() => navigate(`/dashboard/coaching-fees?studentId=${item.id}`)}
+                          onClick={() => navigate({
+                            pathname: '/dashboard/coaching-fees',
+                            search: new URLSearchParams({
+                              studentId: item.id,
+                              month,
+                              year
+                            }).toString()
+                          })}
                           className="px-3 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs transition-colors cursor-pointer"
                         >
                           {item.status === 'PAID' ? 'Ledger' : 'Collect'}
